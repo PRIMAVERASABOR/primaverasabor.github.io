@@ -549,6 +549,13 @@ textarea.campo { min-height: 4.5rem; resize: vertical; }
 .pix .btn { width: 100%; border: 0; cursor: pointer; }
 .pix__dica { margin: .625rem 0 0; font-size: .875rem; color: color-mix(in srgb, var(--cor-texto) 75%, transparent); }
 
+.mapa-box { margin-top: .25rem; }
+.btn--mapa { background: #fff; color: var(--cor-principal); border: 1.5px solid var(--cor-principal); }
+.mapa-box__mapa { height: 260px; border-radius: .75rem; overflow: hidden; border: 1.5px solid color-mix(in srgb, var(--cor-texto) 25%, transparent); margin-top: .5rem; }
+.mapa-box__dica { font-size: .875rem; color: color-mix(in srgb, var(--cor-texto) 70%, transparent); margin: .5rem 0 0; }
+.mapa-box__ok { font-size: .875rem; color: var(--cor-principal); font-weight: 600; margin: .5rem 0 0; }
+.mapa-box__botoes { display: flex; gap: .5rem; flex-wrap: wrap; }
+.mapa-box__botoes .btn { flex: 1 1 auto; min-height: 2.75rem; font-size: .9375rem; }
 </style>
   <!-- Google Analytics (contagem de visitas). ID da propriedade: G-JMLSQ7LGH1 -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-JMLSQ7LGH1"></script>
@@ -945,12 +952,23 @@ window.CONFIG = {
   // Taxa de entrega por bairro. Use taxa: "" para "a combinar".
   entrega: {
     bairros: [
-      { nome: "São Sebastião", taxa: 6 },
       { nome: "Centro", taxa: 6 },
       { nome: "Codó Novo", taxa: 8 },
-      { nome: "São Pedro", taxa: 8 },
+      { nome: "Fomento", taxa: 10 },
+      { nome: "Nova Jerusalém", taxa: 8 },
+      { nome: "Novo Milênio", taxa: 6 },
+      { nome: "Residencial Santa Rita", taxa: 10 },
+      { nome: "Residencial São Pedro", taxa: 10 },
+      { nome: "Residencial Zito Rolim", taxa: 10 },
+      { nome: "Santa Terezinha", taxa: 8 },
+      { nome: "Santo Antônio", taxa: 7 },
+      { nome: "São Benedito", taxa: 8 },
       { nome: "São Francisco", taxa: 8 },
-      { nome: "Residenciais (escreva qual no endereço)", taxa: 10 },
+      { nome: "São Pedro", taxa: 10 },
+      { nome: "São Sebastião", taxa: 6 },
+      { nome: "São Vicente Pallotti", taxa: 10 },
+      { nome: "Trizidela", taxa: 8 },
+      { nome: "Vila Camilo", taxa: 8 },
       { nome: "Outro bairro", taxa: "" }
     ]
   },
@@ -1531,7 +1549,7 @@ window.CONFIG = {
     (cfgEntrega.bairros || []).forEach(function (b, i) {
       bairro.appendChild(new Option(b.nome + (typeof b.taxa === "number" ? " · " + reais(b.taxa) : " · taxa a combinar"), i));
     });
-    if (cliente.bairro != null && bairro.options[Number(cliente.bairro) + 1]) bairro.value = cliente.bairro;
+    (cfgEntrega.bairros || []).forEach(function (b, i) { if (cliente.bairroNome && b.nome === cliente.bairroNome) bairro.value = String(i); });
     gBairro.appendChild(bairro);
     blocoEnd.appendChild(gBairro);
     var gEnd = grupo("Endereço");
@@ -1539,6 +1557,87 @@ window.CONFIG = {
     var ref = el("input", "campo"); ref.placeholder = "Ponto de referência (opcional)"; ref.value = cliente.ref || "";
     gEnd.append(rua, ref);
     blocoEnd.appendChild(gEnd);
+
+    // Mapa: o cliente marca a casa arrastando o alfinete (OpenStreetMap, sem chave).
+    var pino = cliente.pino && typeof cliente.pino.lat === "number" ? cliente.pino : null;
+    var gMapa = grupo("Localização no mapa", "(opcional, ajuda o entregador)");
+    var mapaBox = el("div", "mapa-box");
+    var mapaBotoes = el("div", "mapa-box__botoes");
+    var btnMapa = el("button", "btn btn--mapa", pino ? "📍 Ver/ajustar meu alfinete" : "📍 Marcar minha casa no mapa");
+    btnMapa.type = "button";
+    var btnGps = el("button", "btn btn--mapa", "🎯 Usar minha localização");
+    btnGps.type = "button"; btnGps.hidden = true;
+    var btnTirar = el("button", "btn btn--mapa", "Tirar alfinete");
+    btnTirar.type = "button"; btnTirar.hidden = !pino;
+    mapaBotoes.append(btnMapa, btnGps, btnTirar);
+    var mapaDiv = el("div", "mapa-box__mapa"); mapaDiv.hidden = true;
+    var mapaDica = el("p", "mapa-box__dica", "Arraste o alfinete (ou toque no mapa) até a sua casa. Dá para aproximar com dois dedos.");
+    mapaDica.hidden = true;
+    var mapaOk = el("p", "mapa-box__ok", "✓ Localização marcada. Vai junto no pedido.");
+    mapaOk.hidden = !pino;
+    mapaBox.append(mapaBotoes, mapaDiv, mapaDica, mapaOk);
+    gMapa.appendChild(mapaBox);
+    blocoEnd.appendChild(gMapa);
+    var mapa = null, marcador = null;
+    var marcar = function (lat, lng) {
+      pino = { lat: Math.round(lat * 1e6) / 1e6, lng: Math.round(lng * 1e6) / 1e6 };
+      if (marcador) marcador.setLatLng([pino.lat, pino.lng]);
+      mapaOk.hidden = false; btnTirar.hidden = false;
+    };
+    var carregarLeaflet = function (pronto) {
+      if (window.L && window.L.map) return pronto();
+      if (!document.getElementById("leaflet-css")) {
+        var css = document.createElement("link");
+        css.id = "leaflet-css"; css.rel = "stylesheet";
+        css.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
+        document.head.appendChild(css);
+      }
+      var js = document.createElement("script");
+      js.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
+      js.onload = pronto;
+      js.onerror = function () { mapaDica.hidden = false; mapaDica.textContent = "Não foi possível abrir o mapa agora. Escreva um ponto de referência."; };
+      document.head.appendChild(js);
+    };
+    var abrirMapa = function (depois) {
+      mapaDiv.hidden = false; mapaDica.hidden = false; btnGps.hidden = false;
+      btnMapa.hidden = true;
+      carregarLeaflet(function () {
+        if (!mapa) {
+          var base = (c.coordenadas || "-4.4646,-43.8817").split(",").map(Number);
+          var centro = pino ? [pino.lat, pino.lng] : base;
+          mapa = L.map(mapaDiv).setView(centro, pino ? 17 : 15);
+          mapa.attributionControl.setPrefix(false);
+          L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(mapa);
+          marcador = L.marker(centro, { draggable: true }).addTo(mapa);
+          marcador.on("dragend", function () { var p = marcador.getLatLng(); marcar(p.lat, p.lng); });
+          mapa.on("click", function (e) { marcar(e.latlng.lat, e.latlng.lng); });
+        }
+        setTimeout(function () { mapa.invalidateSize(); }, 50);
+        if (depois) depois();
+      });
+    };
+    btnMapa.onclick = function () { abrirMapa(); };
+    btnGps.onclick = function () {
+      if (!navigator.geolocation) { mapaDica.textContent = "Seu celular não liberou a localização. Arraste o alfinete."; return; }
+      btnGps.textContent = "Procurando...";
+      navigator.geolocation.getCurrentPosition(function (pos) {
+        btnGps.textContent = "🎯 Usar minha localização";
+        abrirMapa(function () {
+          marcar(pos.coords.latitude, pos.coords.longitude);
+          mapa.setView([pino.lat, pino.lng], 17);
+          mapaDica.textContent = "Confira se o alfinete está na sua casa. Se não estiver, arraste.";
+        });
+      }, function () {
+        btnGps.textContent = "🎯 Usar minha localização";
+        mapaDica.textContent = "Não conseguimos sua localização (permissão negada ou GPS desligado). Arraste o alfinete até sua casa.";
+      }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+    };
+    btnTirar.onclick = function () {
+      pino = null; mapaOk.hidden = true; btnTirar.hidden = true;
+      mapaDiv.hidden = true; mapaDica.hidden = true; btnGps.hidden = true;
+      btnMapa.hidden = false; btnMapa.textContent = "📍 Marcar minha casa no mapa";
+      if (mapa) { mapa.remove(); mapa = null; marcador = null; }
+    };
 
     var gPag = grupo("Forma de pagamento");
     (c.pagamentos || []).forEach(function (p) { gPag.appendChild(opcao("radio", "pag", p, p, "", cliente.pag === p)); });
@@ -1595,6 +1694,7 @@ window.CONFIG = {
         var b = cfgEntrega.bairros[bairro.value];
         L.push("🛵 Pedido será *entregue* no endereço:");
         L.push(rua.value.trim() + (ref.value.trim() ? " (" + ref.value.trim() + ")" : "") + ", " + b.nome);
+        if (pino) L.push("📍 *Localização no mapa:* https://www.google.com/maps?q=" + pino.lat + "," + pino.lng);
       } else {
         L.push("🏠 Cliente vai *retirar no local*");
       }
@@ -1631,7 +1731,7 @@ window.CONFIG = {
       else if (!valor("pag")) falta = "Escolha a forma de pagamento.";
       if (falta) { erro.textContent = falta; erro.hidden = false; erro.scrollIntoView({ block: "center" }); return; }
       erro.hidden = true;
-      cliente = { nome: nome.value.trim(), tipo: valor("tipo"), bairro: bairro.value, rua: rua.value.trim(), ref: ref.value.trim(), pag: valor("pag") };
+      cliente = { nome: nome.value.trim(), tipo: valor("tipo"), bairroNome: bairro.value !== "" ? cfgEntrega.bairros[bairro.value].nome : "", rua: rua.value.trim(), ref: ref.value.trim(), pino: pino, pag: valor("pag") };
       guardar("ps-cliente", cliente);
       var link = "https://wa.me/" + numero + "?text=" + encodeURIComponent(montarMensagem());
       window.open(link, "_blank") || (window.location.href = link);
