@@ -1578,6 +1578,10 @@ window.CONFIG = {
     mapaBox.append(mapaBotoes, mapaDiv, mapaDica, mapaOk);
     gMapa.appendChild(mapaBox);
     blocoEnd.appendChild(gMapa);
+    // Mapa só aparece depois que o cliente escolhe o bairro.
+    var liberarMapa = function () { gMapa.hidden = bairro.value === ""; };
+    liberarMapa();
+    bairro.addEventListener("change", liberarMapa);
     var mapa = null, marcador = null;
     var marcar = function (lat, lng) {
       pino = { lat: Math.round(lat * 1e6) / 1e6, lng: Math.round(lng * 1e6) / 1e6 };
