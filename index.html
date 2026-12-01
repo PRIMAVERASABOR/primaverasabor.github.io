@@ -847,9 +847,9 @@ window.CONFIG = {
         { nome: "Caipira", descricao: "Mussarela, frango, milho, molho de tomate, orégano e tomate.", preco: "a partir de R$ 39,00", foto: "", destaque: false, pizza: true },
         { nome: "Romeu e Julieta", descricao: "Mussarela, goiabada e leite condensado.", preco: "a partir de R$ 39,00", foto: "", destaque: false, pizza: true },
         { nome: "Banana com canela", descricao: "Mussarela, banana, leite condensado e canela.", preco: "a partir de R$ 39,00", foto: "", destaque: false, pizza: true },
-        { nome: "Borda recheada", descricao: "Catupiry, cheddar ou mussarela. Valor fixo para todos os tamanhos. Escolha ao adicionar a pizza.", preco: 6, foto: "", destaque: false, pedir: false },
-        { nome: "Borda especial", descricao: "Catupiry com carne seca ou cheddar com carne seca. Valor fixo para todos os tamanhos. Escolha ao adicionar a pizza.", preco: 8, foto: "", destaque: false, pedir: false },
-        { nome: "Tipos de massa", descricao: "Tradicional, vulcão ou pãozinho.", preco: "", foto: "", destaque: false, pedir: false }
+        { nome: "Recheio de borda", descricao: "Catupiry, cheddar ou mussarela. Valor fixo para todos os tamanhos. Escolha ao adicionar a pizza.", preco: 6, foto: "", destaque: false, pedir: false },
+        { nome: "Recheio de borda especial", descricao: "Catupiry com carne seca ou cheddar com carne seca. Valor fixo para todos os tamanhos. Escolha ao adicionar a pizza.", preco: 8, foto: "", destaque: false, pedir: false },
+        { nome: "Tipos de borda", descricao: "Tradicional, vulcão ou pãozinho. O valor é pelo recheio da borda (acima).", preco: "", foto: "", destaque: false, pedir: false }
       ]
     },
     {
@@ -939,14 +939,14 @@ window.CONFIG = {
       { nome: "Quadrada", fatias: 20, preco: 98, sabores: 4 }
     ],
     bordas: [
-      { nome: "Sem borda recheada", preco: 0 },
+      { nome: "Sem recheio", preco: 0 },
       { nome: "Catupiry", preco: 6 },
       { nome: "Cheddar", preco: 6 },
       { nome: "Mussarela", preco: 6 },
       { nome: "Catupiry com carne seca", preco: 8 },
       { nome: "Cheddar com carne seca", preco: 8 }
     ],
-    massas: ["Tradicional", "Vulcão", "Pãozinho"]
+    massas: ["Tradicional", "Vulcão", "Pãozinho"] // tipos de borda (sem custo; o valor é pelo recheio acima)
   },
 
   // Taxa de entrega por bairro. Use taxa: "" para "a combinar".
@@ -1356,15 +1356,15 @@ window.CONFIG = {
       });
       gT.addEventListener("change", function () { erro.hidden = true; ajustarSabores(); atualizar(); });
 
-      var gB = grupo("Borda");
+      var gM = grupo("Tipo de borda");
+      (cfgPizza.massas || []).forEach(function (m, i) { gM.appendChild(opcao("radio", "massa", m, m, "", i === 0)); });
+      form.appendChild(gM);
+
+      var gB = grupo("Recheio da borda");
       (cfgPizza.bordas || []).forEach(function (b, i) {
         gB.appendChild(opcao("radio", "borda", i, b.nome, b.preco ? "+ " + reais(b.preco) : "", i === 0));
       });
       form.appendChild(gB);
-
-      var gM = grupo("Massa");
-      (cfgPizza.massas || []).forEach(function (m, i) { gM.appendChild(opcao("radio", "massa", m, m, "", i === 0)); });
-      form.appendChild(gM);
       [gB, gM].forEach(function (g) { g.addEventListener("change", function () { erro.hidden = true; atualizar(); }); });
 
       calcular = function () {
@@ -1372,9 +1372,9 @@ window.CONFIG = {
         var b = (cfgPizza.bordas || [])[ler("borda")[0]] || { nome: "", preco: 0 };
         var det = [];
         if (ordem.length) det.push((ordem.length > 1 ? "Sabores: " : "Sabor: ") + ordem.join(" + "));
-        if (b.preco) det.push("Borda: " + b.nome);
         var m = ler("massa")[0];
-        if (m) det.push("Massa: " + m);
+        if (m) det.push("Borda: " + m);
+        if (b.preco) det.push("Recheio da borda: " + b.nome);
         return { nome: "Pizza " + t.nome + " (" + t.fatias + " fatias)", unit: t.preco + (b.preco || 0), detalhes: det, ok: ordem.length > 0, msg: "Escolha pelo menos 1 sabor." };
       };
       ajustarSabores();
