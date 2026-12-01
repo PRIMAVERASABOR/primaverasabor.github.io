@@ -1457,7 +1457,8 @@ window.CONFIG = {
         if (acompDia.length) {
           var comAc = ler("acomp");
           var semAc = acompDia.filter(function (a) { return comAc.indexOf(a) === -1; });
-          det.push(comAc.length ? "Acompanhamentos: " + comAc.join(", ") : "Sem acompanhamentos");
+          // todas as caixas marcadas = "completo"; se desmarcar alguma, lista item por item
+          det.push(!comAc.length ? "Sem acompanhamentos" : !semAc.length ? "Acompanhamentos: completo" : "Acompanhamentos: " + comAc.join(", "));
           if (semAc.length && comAc.length) det.push("SEM: " + semAc.join(", "));
         }
         if (cb) {
