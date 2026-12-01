@@ -872,7 +872,7 @@ window.CONFIG = {
         { nome: "Copão de gin", descricao: "", preco: 13.9, foto: "", destaque: false },
         { nome: "Aperol spritz", descricao: "Aperol, água com gás, champanhe e laranja.", preco: 26.9, foto: "", destaque: false },
         { nome: "Caipiveja", descricao: "Cachaça, sal e cerveja à escolha.", preco: 20.9, foto: "", destaque: false },
-        { nome: "Caipifruta", descricao: "Fruta desejada, com ou sem leite, açúcar, gelo e vodka.", preco: 21.9, foto: "", destaque: false },
+        { nome: "Caipifruta", descricao: "Fruta desejada, com ou sem leite, açúcar, gelo e vodka. Diga a fruta na observação.", preco: 21.9, foto: "", destaque: false, extra: { titulo: "Leite", lista: [{ nome: "Sem leite", preco: 0 }, { nome: "Com leite", preco: 0 }] } },
         { nome: "Caipiroska", descricao: "Cachaça ou vodka, limão, açúcar e gelo.", preco: 19.9, foto: "", destaque: false },
         { nome: "Mojito", descricao: "Rum, hortelã, suco de limão e água com gás.", preco: 16.9, foto: "", destaque: false },
         { nome: "Caipirinha", descricao: "Cachaça ou vodka a seu gosto, limão, açúcar e gelo.", preco: 15.9, foto: "", destaque: false }
@@ -911,7 +911,7 @@ window.CONFIG = {
     {
       categoria: "Sucos e refrigerantes",
       itens: [
-        { nome: "Suco natural", descricao: "Acerola, goiaba, abacaxi, abacaxi com hortelã, cajá, maracujá, bacuri ou morango. Adicional de leite: R$ 1,50.", preco: 10, foto: "", destaque: false, opcoes: { titulo: "Sabor", lista: ["Acerola", "Goiaba", "Abacaxi", "Abacaxi com hortelã", "Cajá", "Maracujá", "Bacuri", "Morango"] } },
+        { nome: "Suco natural", descricao: "Acerola, goiaba, abacaxi, abacaxi com hortelã, cajá, maracujá, bacuri ou morango. Adicional de leite: R$ 1,50.", preco: 10, foto: "", destaque: false, opcoes: { titulo: "Sabor", lista: ["Acerola", "Goiaba", "Abacaxi", "Abacaxi com hortelã", "Cajá", "Maracujá", "Bacuri", "Morango"] }, extra: { titulo: "Leite", lista: [{ nome: "Sem leite", preco: 0 }, { nome: "Com leite", preco: 1.5 }] } },
         { nome: "Refrigerante lata", descricao: "Coca-Cola, Coca-Cola Zero, Fanta Laranja, Fanta Uva, Guaraná Antarctica, Pepsi, Pepsi Black, Guaraná Jesus ou Sprite.", preco: 6, foto: "", destaque: false, opcoes: { titulo: "Sabor", lista: ["Coca-Cola", "Coca-Cola Zero", "Fanta Laranja", "Fanta Uva", "Guaraná Antarctica", "Pepsi", "Pepsi Black", "Guaraná Jesus", "Sprite"] } },
         { nome: "Refrigerante KS", descricao: "", preco: 6, foto: "", destaque: false },
         { nome: "Refrigerante 1 litro", descricao: "", preco: 12, foto: "", destaque: false },
@@ -1400,6 +1400,14 @@ window.CONFIG = {
         opcoes.lista.forEach(function (o, i) { gOp.appendChild(opcao("radio", "op", o, o, "", i === 0)); });
         form.appendChild(gOp);
       }
+      // Escolha extra com preço (ex.: leite no suco): extra: { titulo, lista: [{ nome, preco }] }
+      var ex = it.extra;
+      if (ex) {
+        var gEx = grupo(ex.titulo || "Adicional");
+        ex.lista.forEach(function (o, i) { gEx.appendChild(opcao("radio", "extra", i, o.nome, o.preco ? "+ " + reais(o.preco) : "", i === 0)); });
+        form.appendChild(gEx);
+        gEx.addEventListener("change", function () { atualizar(); });
+      }
       var cb = it.combo, qtdS = {}, linhasC = [];
       var somaC = function () { var t = 0; for (var k in qtdS) t += qtdS[k]; return t; };
       var pintarC = function () {
@@ -1441,6 +1449,11 @@ window.CONFIG = {
           unit = t.preco; nome += " (" + t.nome + ")";
         }
         if (opcoes) det.push((opcoes.titulo || "Escolha") + ": " + ler("op")[0]);
+        if (ex) {
+          var eo = ex.lista[ler("extra")[0]] || ex.lista[0];
+          det.push((ex.titulo || "Adicional") + ": " + eo.nome);
+          unit += eo.preco || 0;
+        }
         if (acompDia.length) {
           var comAc = ler("acomp");
           var semAc = acompDia.filter(function (a) { return comAc.indexOf(a) === -1; });
