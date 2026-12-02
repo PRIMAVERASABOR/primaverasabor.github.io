@@ -556,6 +556,15 @@ textarea.campo { min-height: 4.5rem; resize: vertical; }
 .mapa-box__ok { font-size: .875rem; color: var(--cor-principal); font-weight: 600; margin: .5rem 0 0; }
 .mapa-box__botoes { display: flex; gap: .5rem; flex-wrap: wrap; }
 .mapa-box__botoes .btn { flex: 1 1 auto; min-height: 2.75rem; font-size: .9375rem; }
+
+/* ---------- Foto ampliada ---------- */
+.item__foto { cursor: zoom-in; }
+.zoom { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.92); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 1rem; animation: zoomEntra .2s ease; }
+.zoom[hidden] { display: none; }
+.zoom__img { max-width: 100%; max-height: calc(100% - 4.5rem); object-fit: contain; border-radius: 1rem; box-shadow: 0 10px 40px rgba(0,0,0,.5); touch-action: pinch-zoom; }
+.zoom__nome { color: #fff; font-weight: 700; font-size: 1.15rem; margin-top: .9rem; text-align: center; }
+.zoom__fechar { position: absolute; top: calc(.75rem + env(safe-area-inset-top)); right: .75rem; width: 3rem; height: 3rem; border: 0; border-radius: 50%; background: rgba(255,255,255,.18); color: #fff; font-size: 2rem; line-height: 1; cursor: pointer; }
+@keyframes zoomEntra { from { opacity: 0; } to { opacity: 1; } }
 </style>
   <!-- Google Analytics (contagem de visitas). ID da propriedade: G-JMLSQ7LGH1 -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-JMLSQ7LGH1"></script>
@@ -652,6 +661,12 @@ textarea.campo { min-height: 4.5rem; resize: vertical; }
       <div class="folha__corpo" id="folha-corpo"></div>
       <div class="folha__rodape" id="folha-rodape"></div>
     </div>
+  </div>
+
+  <div class="zoom" id="zoom" hidden role="dialog" aria-modal="true" aria-label="Foto ampliada">
+    <button class="zoom__fechar" type="button" aria-label="Fechar foto">×</button>
+    <img class="zoom__img" id="zoom-img" alt="">
+    <p class="zoom__nome" id="zoom-nome"></p>
   </div>
 
   <footer class="rodape">
@@ -765,6 +780,7 @@ window.CONFIG = {
      CARDÁPIO  (atualizado com o cardápio real em 22/11/2026)
      - preco: número (42 ou 42.5) ou texto ("a partir de R$ 40"). Deixe "" para não mostrar.
      - foto: caminho da imagem dentro da pasta img, ex: "img/pratos/calabresa.jpg". Deixe "" se não tiver.
+     - fotoGrande: (opcional) versão em alta qualidade, usada quando o cliente toca na foto para ampliar.
      - destaque: true mostra o prato com foto grande (só funciona se tiver foto).
      Para criar outro prato, copie uma linha { ... }, e lembre da vírgula entre eles.
      ---------------------------------------------------------- */
@@ -786,7 +802,7 @@ window.CONFIG = {
         { nome: "Risoto de camarão", descricao: "", preco: "", tamanhos: [{ nome: "P", preco: 35 }, { nome: "G", preco: 45 }], foto: "", destaque: false },
         { nome: "Baião cremoso", descricao: "", preco: "", tamanhos: [{ nome: "P", preco: 18 }, { nome: "G", preco: 30 }], foto: "", destaque: false },
         { nome: "Arroz de carne seca cremoso", descricao: "", preco: "", tamanhos: [{ nome: "P", preco: 25 }, { nome: "G", preco: 35 }], foto: "", destaque: false },
-        { nome: "Arroz de carneiro", descricao: "", preco: "", tamanhos: [{ nome: "P", preco: 35 }, { nome: "G", preco: 45 }], foto: "fotos/arroz-carneiro-v2.webp", destaque: false },
+        { nome: "Arroz de carneiro", descricao: "", preco: "", tamanhos: [{ nome: "P", preco: 35 }, { nome: "G", preco: 45 }], foto: "fotos/arroz-carneiro-v2.webp", fotoGrande: "fotos/arroz-carneiro-g.webp", destaque: false },
         { nome: "Filé à moda Primavera", descricao: "Filé em tiras, molho rosé, farofa e vinagrete.", preco: 49, foto: "", destaque: false },
         { nome: "Frango dourado", descricao: "Frango com queijo, farofa, macaxeira e vinagrete.", preco: 35, foto: "", destaque: false },
         { nome: "Filé dourado", descricao: "Filé com queijo, farofa, macaxeira e vinagrete.", preco: 39, foto: "", destaque: false },
@@ -814,7 +830,7 @@ window.CONFIG = {
         { nome: "Espetinho de frango", descricao: "Tradicional.", preco: 25, foto: "", destaque: false },
         { nome: "Espetinho de porco", descricao: "Tradicional.", preco: 25, foto: "", destaque: false },
         { nome: "Espetinho de toscana", descricao: "Tradicional.", preco: 25, foto: "", destaque: false },
-        { nome: "Espetinho de picanha", descricao: "Tradicional.", preco: 49, foto: "fotos/espetinho-picanha.webp", destaque: false },
+        { nome: "Espetinho de picanha", descricao: "Tradicional.", preco: 49, foto: "fotos/espetinho-picanha.webp", fotoGrande: "fotos/espetinho-picanha-g.webp", destaque: false },
         { nome: "Especial com arroz cremoso (boi, frango, porco ou toscana)", descricao: "Escolha baião cremoso ou arroz de carne seca cremoso.", preco: 39, foto: "", destaque: false, opcoes: { titulo: "Espetinho e arroz", lista: ["Boi · Baião cremoso", "Boi · Arroz de carne seca cremoso", "Frango · Baião cremoso", "Frango · Arroz de carne seca cremoso", "Porco · Baião cremoso", "Porco · Arroz de carne seca cremoso", "Toscana · Baião cremoso", "Toscana · Arroz de carne seca cremoso"] } },
         { nome: "Especial com arroz cremoso (picanha)", descricao: "Escolha baião cremoso ou arroz de carne seca cremoso.", preco: 55, foto: "", destaque: false, opcoes: { titulo: "Arroz", lista: ["Baião cremoso", "Arroz de carne seca cremoso"] } },
         { nome: "Especial com risoto de camarão ou arroz de carneiro (boi, frango ou porco)", descricao: "", preco: 49, foto: "", destaque: false, opcoes: { titulo: "Espetinho e acompanhamento", lista: ["Boi · Risoto de camarão", "Boi · Arroz de carneiro", "Frango · Risoto de camarão", "Frango · Arroz de carneiro", "Porco · Risoto de camarão", "Porco · Arroz de carneiro"] } },
@@ -1252,6 +1268,28 @@ window.CONFIG = {
   var fecharFolha = function () { folha.hidden = true; document.body.classList.remove("travado"); };
   folha.addEventListener("click", function (e) { if (e.target.hasAttribute("data-fechar")) fecharFolha(); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !folha.hidden) fecharFolha(); });
+
+  /* Foto ampliada: abre por cima da página; toque em qualquer lugar ou no "voltar" do celular fecha */
+  var zoom = $("zoom"), zoomImg = $("zoom-img"), zoomNome = $("zoom-nome");
+  var abrirZoom = function (pequena, grande, nome) {
+    zoomImg.src = pequena; zoomImg.alt = nome; zoomNome.textContent = nome;
+    if (grande && grande !== pequena) {
+      var alta = new Image();
+      alta.onload = function () { if (!zoom.hidden) zoomImg.src = grande; };
+      alta.src = grande;
+    }
+    zoom.hidden = false; document.body.classList.add("travado");
+    try { history.pushState({ zoom: 1 }, ""); } catch (e) {}
+  };
+  var fecharZoom = function (doVoltar) {
+    if (zoom.hidden) return;
+    zoom.hidden = true; zoomImg.removeAttribute("src");
+    if (folha.hidden) document.body.classList.remove("travado");
+    if (!doVoltar) { try { if (history.state && history.state.zoom) history.back(); } catch (e) {} }
+  };
+  zoom.addEventListener("click", function () { fecharZoom(false); });
+  window.addEventListener("popstate", function () { fecharZoom(true); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") fecharZoom(false); });
 
   var totalItens = function () {
     return carrinho.reduce(function (s, i) { return s + i.unit * i.qtd; }, 0);
@@ -1854,6 +1892,7 @@ window.CONFIG = {
           foto.alt = it.nome;
           foto.loading = "lazy";
           foto.onerror = function () { foto.remove(); card.classList.remove("item--destaque"); };
+          foto.onclick = (function (item) { return function () { abrirZoom(item.foto, item.fotoGrande, item.nome); }; })(it);
           card.appendChild(foto);
         }
         bloco.appendChild(card);
