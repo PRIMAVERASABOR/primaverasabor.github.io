@@ -567,6 +567,10 @@ textarea.campo { min-height: 4.5rem; resize: vertical; }
 .zoom__seta { position: absolute; top: 50%; transform: translateY(-50%); width: 3rem; height: 3rem; border: 0; border-radius: 50%; background: rgba(255,255,255,.18); color: #fff; font-size: 1.8rem; line-height: 1; cursor: pointer; }
 .zoom__seta--ant { left: .5rem; } .zoom__seta--prox { right: .5rem; }
 .zoom__seta[hidden] { display: none; }
+.faixa-fotos { display: flex; gap: .75rem; overflow-x: auto; scroll-snap-type: x mandatory; padding: .25rem 0 1rem; margin-bottom: .5rem; -webkit-overflow-scrolling: touch; }
+.faixa-fotos__item { position: relative; flex: 0 0 78%; max-width: 22rem; aspect-ratio: 1; padding: 0; border: 0; border-radius: 1rem; overflow: hidden; scroll-snap-align: start; cursor: zoom-in; background: color-mix(in srgb, var(--cor-texto) 8%, transparent); }
+.faixa-fotos__item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.faixa-fotos__legenda { position: absolute; left: 0; right: 0; bottom: 0; padding: 1.6rem .9rem .7rem; background: linear-gradient(transparent, rgba(0,0,0,.7)); color: #fff; font-weight: 700; text-align: left; }
 @keyframes zoomEntra { from { opacity: 0; } to { opacity: 1; } }
 </style>
   <!-- Google Analytics (contagem de visitas). ID da propriedade: G-JMLSQ7LGH1 -->
@@ -846,6 +850,11 @@ window.CONFIG = {
     },
     {
       categoria: "Pizzas",
+      // Faixa de fotos no começo da seção (o cliente arrasta para o lado e toca para ampliar).
+      galeria: [
+        { foto: "fotos/pizza-gg.webp", grande: "fotos/pizza-gg-g.webp", legenda: "Pizza GG" },
+        { foto: "fotos/pizza-quadrada.webp", grande: "fotos/pizza-quadrada-g.webp", legenda: "Pizza quadrada" }
+      ],
       itens: [
         { nome: "Tamanhos e preços", descricao: "Mesmo preço para todos os sabores. P (4 fatias, 1 sabor) R$ 39 · M (6, até 2 sabores) R$ 49 · G (8, até 2) R$ 59 · GG (12, até 3) R$ 69 · Quadrada (20, até 4) R$ 98. Toque em Adicionar em qualquer sabor para montar a sua.", preco: "", foto: "", destaque: false, pedir: false },
         { nome: "Carne seca", descricao: "Mussarela, carne seca, molho de tomate, azeitona, orégano e queijo coalho.", preco: "a partir de R$ 39,00", foto: "", destaque: false, pizza: true },
@@ -1290,10 +1299,10 @@ window.CONFIG = {
     }
     zoomAnt.hidden = zoomProx.hidden = zoomLista.length < 2;
   };
-  var abrirZoom = function (item) {
+  var abrirZoom = function (item, inicio) {
     zoomTitulo = item.nome;
     zoomLista = item.galeria && item.galeria.length ? item.galeria : [{ foto: item.foto, grande: item.fotoGrande }];
-    zoomPos = 0; mostrarZoom();
+    zoomPos = inicio || 0; mostrarZoom();
     zoom.hidden = false; document.body.classList.add("travado");
     try { history.pushState({ zoom: 1 }, ""); } catch (e) {}
   };
@@ -1886,6 +1895,22 @@ window.CONFIG = {
       var bloco = criar("section", "categoria");
       bloco.id = id;
       bloco.appendChild(criar("h3", null, cat.categoria));
+
+      if (cat.galeria && cat.galeria.length) {
+        var faixa = criar("div", "faixa-fotos");
+        cat.galeria.forEach(function (f, i) {
+          var bt = criar("button", "faixa-fotos__item");
+          bt.type = "button";
+          bt.setAttribute("aria-label", "Ampliar foto: " + (f.legenda || cat.categoria));
+          var im = criar("img");
+          im.src = f.foto; im.alt = f.legenda || cat.categoria; im.loading = "lazy";
+          bt.appendChild(im);
+          if (f.legenda) bt.appendChild(criar("span", "faixa-fotos__legenda", f.legenda));
+          bt.onclick = function () { abrirZoom({ nome: cat.categoria, galeria: cat.galeria }, i); };
+          faixa.appendChild(bt);
+        });
+        bloco.appendChild(faixa);
+      }
 
       (cat.itens || []).forEach(function (it) {
         var card = criar("article", "item" + (it.destaque && it.foto ? " item--destaque" : ""));
