@@ -564,6 +564,9 @@ textarea.campo { min-height: 4.5rem; resize: vertical; }
 .zoom__img { max-width: 100%; max-height: calc(100% - 4.5rem); object-fit: contain; border-radius: 1rem; box-shadow: 0 10px 40px rgba(0,0,0,.5); touch-action: pinch-zoom; }
 .zoom__nome { color: #fff; font-weight: 700; font-size: 1.15rem; margin-top: .9rem; text-align: center; }
 .zoom__fechar { position: absolute; top: calc(.75rem + env(safe-area-inset-top)); right: .75rem; width: 3rem; height: 3rem; border: 0; border-radius: 50%; background: rgba(255,255,255,.18); color: #fff; font-size: 2rem; line-height: 1; cursor: pointer; }
+.zoom__seta { position: absolute; top: 50%; transform: translateY(-50%); width: 3rem; height: 3rem; border: 0; border-radius: 50%; background: rgba(255,255,255,.18); color: #fff; font-size: 1.8rem; line-height: 1; cursor: pointer; }
+.zoom__seta--ant { left: .5rem; } .zoom__seta--prox { right: .5rem; }
+.zoom__seta[hidden] { display: none; }
 @keyframes zoomEntra { from { opacity: 0; } to { opacity: 1; } }
 </style>
   <!-- Google Analytics (contagem de visitas). ID da propriedade: G-JMLSQ7LGH1 -->
@@ -667,6 +670,8 @@ textarea.campo { min-height: 4.5rem; resize: vertical; }
     <button class="zoom__fechar" type="button" aria-label="Fechar foto">×</button>
     <img class="zoom__img" id="zoom-img" alt="">
     <p class="zoom__nome" id="zoom-nome"></p>
+    <button class="zoom__seta zoom__seta--ant" id="zoom-ant" type="button" aria-label="Foto anterior" hidden>‹</button>
+    <button class="zoom__seta zoom__seta--prox" id="zoom-prox" type="button" aria-label="Próxima foto" hidden>›</button>
   </div>
 
   <footer class="rodape">
@@ -781,6 +786,7 @@ window.CONFIG = {
      - preco: número (42 ou 42.5) ou texto ("a partir de R$ 40"). Deixe "" para não mostrar.
      - foto: caminho da imagem dentro da pasta img, ex: "img/pratos/calabresa.jpg". Deixe "" se não tiver.
      - fotoGrande: (opcional) versão em alta qualidade, usada quando o cliente toca na foto para ampliar.
+     - galeria: (opcional) várias fotos do mesmo item, ex: [{ foto: "fotos/a.webp", grande: "fotos/a-g.webp", legenda: "Sabor A" }].
      - destaque: true mostra o prato com foto grande (só funciona se tiver foto).
      Para criar outro prato, copie uma linha { ... }, e lembre da vírgula entre eles.
      ---------------------------------------------------------- */
@@ -871,7 +877,7 @@ window.CONFIG = {
       categoria: "Esfirras",
       itens: [
         { nome: "Esfirra tradicional", descricao: "Mussarela, calabresa, frango, carne seca, 3 queijos, presunto ou bacon.", preco: 5, foto: "", destaque: false, opcoes: { titulo: "Sabor", lista: ["Mussarela", "Calabresa", "Frango", "Carne seca", "3 queijos", "Presunto", "Bacon"] } },
-        { nome: "Esfirra especial (doce)", descricao: "Romeu e Julieta, Nutella com M&Ms ou leite condensado.", preco: 6, foto: "fotos/esfirra-doce.webp", fotoGrande: "fotos/esfirra-doce-g.webp", destaque: false, opcoes: { titulo: "Sabor", lista: ["Romeu e Julieta", "Nutella com M&Ms", "Leite condensado"] } },
+        { nome: "Esfirra especial (doce)", descricao: "Romeu e Julieta, Nutella com M&Ms ou leite condensado.", preco: 6, foto: "fotos/esfirras-doces.webp", galeria: [{ foto: "fotos/esfirra-doce.webp", grande: "fotos/esfirra-doce-g.webp", legenda: "Nutella com M&Ms" }, { foto: "fotos/esfirra-romeu-julieta.webp", grande: "fotos/esfirra-romeu-julieta-g.webp", legenda: "Romeu e Julieta" }], destaque: false, opcoes: { titulo: "Sabor", lista: ["Romeu e Julieta", "Nutella com M&Ms", "Leite condensado"] } },
         { nome: "Combo 8 esfirras", descricao: "Escolha 8 esfirras como quiser. Cada esfirra doce acrescenta R$ 0,50.", preco: 37, foto: "", destaque: false,
           // combo: "total" = quantas esfirras; "extra" = quanto cada sabor acrescenta no preço
           combo: { total: 8, sabores: [
@@ -1269,26 +1275,50 @@ window.CONFIG = {
   folha.addEventListener("click", function (e) { if (e.target.hasAttribute("data-fechar")) fecharFolha(); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !folha.hidden) fecharFolha(); });
 
-  /* Foto ampliada: abre por cima da página; toque em qualquer lugar ou no "voltar" do celular fecha */
-  var zoom = $("zoom"), zoomImg = $("zoom-img"), zoomNome = $("zoom-nome");
-  var abrirZoom = function (pequena, grande, nome) {
-    zoomImg.src = pequena; zoomImg.alt = nome; zoomNome.textContent = nome;
-    if (grande && grande !== pequena) {
-      var alta = new Image();
-      alta.onload = function () { if (!zoom.hidden) zoomImg.src = grande; };
-      alta.src = grande;
+  /* Foto ampliada: abre por cima da página; toque em qualquer lugar ou no "voltar" do celular fecha.
+     Se o prato tiver "galeria", mostra setas e dá para arrastar para o lado. */
+  var zoom = $("zoom"), zoomImg = $("zoom-img"), zoomNome = $("zoom-nome"), zoomAnt = $("zoom-ant"), zoomProx = $("zoom-prox");
+  var zoomLista = [], zoomPos = 0, zoomTitulo = "";
+  var mostrarZoom = function () {
+    var f = zoomLista[zoomPos];
+    zoomImg.src = f.foto; zoomImg.alt = f.legenda || zoomTitulo;
+    zoomNome.textContent = zoomTitulo + (f.legenda ? " · " + f.legenda : "") + (zoomLista.length > 1 ? "  (" + (zoomPos + 1) + "/" + zoomLista.length + ")" : "");
+    if (f.grande && f.grande !== f.foto) {
+      var alta = new Image(), pos = zoomPos;
+      alta.onload = function () { if (!zoom.hidden && zoomPos === pos) zoomImg.src = f.grande; };
+      alta.src = f.grande;
     }
+    zoomAnt.hidden = zoomProx.hidden = zoomLista.length < 2;
+  };
+  var abrirZoom = function (item) {
+    zoomTitulo = item.nome;
+    zoomLista = item.galeria && item.galeria.length ? item.galeria : [{ foto: item.foto, grande: item.fotoGrande }];
+    zoomPos = 0; mostrarZoom();
     zoom.hidden = false; document.body.classList.add("travado");
     try { history.pushState({ zoom: 1 }, ""); } catch (e) {}
   };
+  var passarZoom = function (d) { zoomPos = (zoomPos + d + zoomLista.length) % zoomLista.length; mostrarZoom(); };
   var fecharZoom = function (doVoltar) {
     if (zoom.hidden) return;
     zoom.hidden = true; zoomImg.removeAttribute("src");
     if (folha.hidden) document.body.classList.remove("travado");
     if (!doVoltar) { try { if (history.state && history.state.zoom) history.back(); } catch (e) {} }
   };
-  zoom.addEventListener("click", function () { fecharZoom(false); });
+  zoomAnt.addEventListener("click", function (e) { e.stopPropagation(); passarZoom(-1); });
+  zoomProx.addEventListener("click", function (e) { e.stopPropagation(); passarZoom(1); });
+  var toqueX = null, arrastou = false;
+  zoom.addEventListener("touchstart", function (e) { toqueX = e.touches.length === 1 ? e.touches[0].clientX : null; arrastou = false; }, { passive: true });
+  zoom.addEventListener("touchend", function (e) {
+    if (toqueX === null || zoomLista.length < 2) return;
+    var dx = e.changedTouches[0].clientX - toqueX;
+    if (Math.abs(dx) > 50) { arrastou = true; passarZoom(dx < 0 ? 1 : -1); }
+  });
+  zoom.addEventListener("click", function () { if (arrastou) { arrastou = false; return; } fecharZoom(false); });
   window.addEventListener("popstate", function () { fecharZoom(true); });
+  document.addEventListener("keydown", function (e) {
+    if (zoom.hidden) return;
+    if (e.key === "ArrowRight") passarZoom(1); else if (e.key === "ArrowLeft") passarZoom(-1);
+  });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") fecharZoom(false); });
 
   var totalItens = function () {
@@ -1892,7 +1922,7 @@ window.CONFIG = {
           foto.alt = it.nome;
           foto.loading = "lazy";
           foto.onerror = function () { foto.remove(); card.classList.remove("item--destaque"); };
-          foto.onclick = (function (item) { return function () { abrirZoom(item.foto, item.fotoGrande, item.nome); }; })(it);
+          foto.onclick = (function (item) { return function () { abrirZoom(item); }; })(it);
           card.appendChild(foto);
         }
         bloco.appendChild(card);
