@@ -1630,8 +1630,9 @@ window.CONFIG = {
     nome.autocomplete = "name";
 
     var gTipo = grupo("Como quer receber?");
-    gTipo.appendChild(opcao("radio", "tipo", "entrega", "Entrega", "", cliente.tipo !== "retirada"));
+    gTipo.appendChild(opcao("radio", "tipo", "entrega", "Entrega", "", cliente.tipo !== "retirada" && cliente.tipo !== "local"));
     gTipo.appendChild(opcao("radio", "tipo", "retirada", "Retirar no local", "sem taxa", cliente.tipo === "retirada"));
+    gTipo.appendChild(opcao("radio", "tipo", "local", "Consumir no local", "sem taxa", cliente.tipo === "local"));
     corpo.appendChild(gTipo);
 
     var blocoEnd = el("div");
@@ -1782,18 +1783,26 @@ window.CONFIG = {
       var total = totalItens() + (temTaxa ? taxa : 0);
       var sep = "------------------------------";
       var L = [];
+      // Negrito do WhatsApp (*TEXTO*) em MAIÚSCULO. Tira * _ ~ ` digitados pelo cliente para não quebrar o negrito.
+      var limpo = function (t) { return String(t || "").replace(/[*~`]/g, "").replace(/_/g, " ").replace(/\s*\n+\s*/g, " / ").replace(/\s+/g, " ").replace(/\s+([,.;!?])/g, "$1").trim(); };
+      var forte = function (t) { t = limpo(t).toLocaleUpperCase("pt-BR"); return t ? "*" + t + "*" : ""; };
       L.push("*Novo pedido · " + (c.nome || "") + "*");
       var sitMsg = situacao();
       if (sitMsg && !sitMsg.aberto) L.push("⏰ _Pedido feito com a casa fechada, para quando abrir_");
       L.push(sep);
-      L.push("👤 *Cliente:* " + nome.value.trim());
+      L.push("👤 *Cliente:* " + limpo(nome.value));
+      var tipo = valor("tipo");
       if (entrega) {
         var b = cfgEntrega.bairros[bairro.value];
-        L.push("🛵 Pedido será *entregue* no endereço:");
-        L.push(rua.value.trim() + (ref.value.trim() ? " (" + ref.value.trim() + ")" : "") + ", " + b.nome);
-        if (pino) L.push("📍 *Localização no mapa:* https://www.google.com/maps?q=" + pino.lat + "," + pino.lng);
+        L.push("🛵 " + forte("Entrega"));
+        L.push("🏡 " + forte("Endereço: " + limpo(rua.value)));
+        if (limpo(ref.value)) L.push("🔎 " + forte("Referência: " + limpo(ref.value)));
+        L.push("🏘️ " + forte("Bairro: " + b.nome));
+        if (pino) L.push("📍 Localização no mapa: https://www.google.com/maps?q=" + pino.lat + "," + pino.lng);
+      } else if (tipo === "local") {
+        L.push("🍽️ " + forte("Consumir no local"));
       } else {
-        L.push("🏠 Cliente vai *retirar no local*");
+        L.push("🏠 " + forte("Retirada no local"));
       }
       L.push(sep);
       L.push("🛍️ *Produtos do pedido*");
@@ -1801,19 +1810,19 @@ window.CONFIG = {
         L.push("");
         L.push(i.qtd + "x " + i.nome + " · " + reais(i.unit * i.qtd));
         i.detalhes.forEach(function (d) { L.push("  - " + d); });
-        if (i.obs) L.push("  • Obs.: " + i.obs);
+        if (limpo(i.obs)) L.push("  📝 " + forte("Obs.: " + limpo(i.obs)));
       });
       L.push(sep);
       var pag = valor("pag");
-      L.push("💳 *Forma de pagamento:* " + pag);
+      L.push("💳 " + forte("Pagamento: " + pag));
       if (pag === "Pix") L.push("📎 Vou enviar o comprovante do Pix");
       if (pag === "Dinheiro") {
         var t = parseFloat(troco.value.replace(/[^\d,.]/g, "").replace(",", "."));
-        L.push(t ? "💵 *Troco para:* " + reais(t) : "💵 Não precisa de troco");
+        L.push("💵 " + forte(t ? "Troco para: " + reais(t) : "Não precisa de troco"));
       }
-      L.push("🧾 *Produtos:* " + reais(totalItens()));
-      if (entrega) L.push("🛵 *Taxa de entrega:* " + (temTaxa ? reais(taxa) : "a combinar"));
-      L.push("💰 *Valor total:* " + reais(total) + (entrega && !temTaxa ? " + entrega" : ""));
+      L.push("🧾 Produtos: " + reais(totalItens()));
+      if (entrega) L.push("🛵 " + forte("Taxa de entrega: " + (temTaxa ? reais(taxa) : "a combinar")));
+      L.push("💰 " + forte("Valor total: " + reais(total) + (entrega && !temTaxa ? " + entrega" : "")));
       return L.join("\n");
     };
 
