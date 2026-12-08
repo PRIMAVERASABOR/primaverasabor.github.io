@@ -108,23 +108,6 @@
     .recado { border: 1.5px solid var(--verde); background: #fff; color: var(--verde); border-radius: 999px; padding: 8px 12px; font-size: .88em; font-weight: 600; }
     .recado.ativo { background: var(--verde); color: #fff; }
 
-    .resumo-pag { background: #fff; border-radius: 14px; padding: 10px 12px; margin-bottom: 14px; }
-    .resumo-pag__linha { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; }
-    .resumo-pag__linha.forte { font-weight: 800; font-size: 1.1em; }
-    .resumo-pag__linha.falta { color: var(--vermelho); font-weight: 800; }
-    .resumo-pag__linha.ok { color: #1d7a3e; font-weight: 800; }
-    .formas { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
-    .forma { border: 0; background: var(--verde); color: #fff; border-radius: 12px; padding: 13px 8px; font-weight: 800; font-size: .95em; }
-    .pag { background: #fff; border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; box-shadow: inset 4px 0 0 var(--mostarda); }
-    .pag__topo { display: flex; justify-content: space-between; align-items: center; }
-    .pag__linha { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
-    .pag__linha span { width: 88px; flex: none; font-size: .9em; color: var(--cinza); }
-    .pag__valor { font-size: 1.1em; font-weight: 700; padding: 9px 10px; }
-    .pag__atalhos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-    .pag__troco { margin: 8px 0 0; font-weight: 800; color: #1d7a3e; font-size: 1.05em; }
-    .pag__troco.ruim { color: var(--vermelho); }
-    .calc__res { font-size: 1.3em; font-weight: 800; margin: 6px 2px 0; color: var(--verde); }
-    .btn--desligado { opacity: .55; }
     .item.em-falta { opacity: .55; }
     .item.em-falta .item__nome { text-decoration: line-through; }
     .item.em-falta .btn-escolher { background: var(--vermelho); }
@@ -132,19 +115,6 @@
     .mesa-card.parada { box-shadow: inset 4px 0 0 var(--vermelho); }
     .alerta-mesa { color: var(--vermelho) !important; font-weight: 800; }
     .barra__mesas.alerta { border-color: var(--vermelho); color: var(--vermelho); }
-    .calc { position: fixed; inset: 0; z-index: 55; background: rgba(0,0,0,.55); display: flex; align-items: flex-end; justify-content: center; }
-    .calc__caixa { background: #1B2B24; width: 100%; max-width: 420px; border-radius: 22px 22px 0 0; padding: 14px 14px max(14px, env(safe-area-inset-bottom)); }
-    .calc__titulo { color: #fff; opacity: .7; font-size: .9em; font-weight: 700; }
-    .calc__conta { color: #cfe0d6; text-align: right; min-height: 1.4em; font-size: 1.1em; margin-top: 6px; word-break: break-all; }
-    .calc__visor { color: #fff; text-align: right; font-size: 2.8em; font-weight: 800; margin: 2px 0 12px; word-break: break-all; }
-    .calc__teclas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 12px; }
-    .calc__tecla { border: 0; border-radius: 16px; height: 62px; font-size: 1.6em; font-weight: 700; background: #33473e; color: #fff; }
-    .calc__tecla:active { filter: brightness(1.3); }
-    .calc__tecla.cinza { background: #a9b7ae; color: #1B2B24; }
-    .calc__tecla.op { background: var(--mostarda); color: #1B2B24; }
-    .calc__tecla.igual { background: var(--mostarda); color: #1B2B24; grid-row: span 2; height: auto; }
-    .calc__tecla.zero { grid-column: span 1; }
-    .calc__tecla.total { grid-column: span 1; font-size: .8em; background: var(--verde2); line-height: 1.15; }
     /* Mesas */
     .grade { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 12px; }
     .grade button { border: 0; background: #fff; border-radius: 12px; padding: 14px 0 10px; font-weight: 800; font-size: 1.15em; color: var(--verde); box-shadow: 0 1px 3px rgba(0,0,0,.08); line-height: 1.1; }
@@ -284,6 +254,7 @@ var ATD = {
   var atendente = lembrar("atd-nome", "");
   var rasc = lembrar("atd-rascunho", null) || {};
   rasc.mesa = rasc.mesa || ""; rasc.cliente = rasc.cliente || ""; rasc.itens = Array.isArray(rasc.itens) ? rasc.itens : []; rasc.obs = rasc.obs || ""; rasc.recados = rasc.recados || [];
+  var rascunhos = lembrar("atd-rascunhos", {}); /* pedidos em aberto (não enviados) de outras mesas */
   var mesas = lembrar("atd-mesas", {}); /* { "Mesa 7": { cliente, abertaEm, rodadas: [{hora, itens, obs}], cancelados: [] } } */
   var uso = lembrar("atd-uso", {});    /* quantas vezes cada item foi lançado (para "Mais pedidos") */
   var faltaPlanilha = []; /* itens em falta escritos na planilha (aba "Exceção do dia", Tipo = Falta) */
@@ -319,7 +290,7 @@ var ATD = {
     guardar("atd-mesas", mesas); guardar("atd-uso", uso); guardar("atd-falta", faltaLocal); guardar("atd-limpeza", L.id);
   })();
   var ehGerente = function () { var a = (ATD.atendentes || []).filter(function (x) { return x.nome === atendente; })[0]; return !!(a && a.gerente); };
-  var salvar = function () { guardar("atd-falta", faltaLocal); guardar("atd-rascunho", rasc); guardar("atd-mesas", mesas); guardar("atd-uso", uso); };
+  var salvar = function () { guardar("atd-rascunhos", rascunhos); guardar("atd-falta", faltaLocal); guardar("atd-rascunho", rasc); guardar("atd-mesas", mesas); guardar("atd-uso", uso); };
 
   /* ---------- entrada com nome e senha ---------- */
   /* login: cada atendente tem nome e senha próprios (cadastrados pelo dono em ATD.atendentes) */
@@ -352,8 +323,7 @@ var ATD = {
   $("btn-atendente").onclick = function () {
     abrirFolha("Menu");
     var b1 = el("button", "btn btn--principal", "⚠️ Avisar que acabou um item"); b1.type = "button"; b1.onclick = avisarFalta;
-    var b0 = el("button", "btn btn--claro", "🧮 Calculadora"); b0.type = "button"; b0.style.marginTop = "8px"; b0.onclick = function () { abrirCalculadora(null); };
-    folhaCorpo.append(b1, b0);
+    folhaCorpo.append(b1);
     if (ehGerente()) { var bg = el("button", "btn btn--perigo", "🧹 Apagar pedidos (gerente)"); bg.type = "button"; bg.style.marginTop = "8px"; bg.onclick = apagarPedidos; folhaCorpo.appendChild(bg); }
     var g = grupo("Em falta agora"); g.style.marginTop = "14px";
     if (!faltaPlanilha.length && !Object.keys(faltaLocal).length) g.appendChild(el("p", "desc", "Nada em falta. 🎉"));
@@ -481,6 +451,7 @@ var ATD = {
         var abertas = Object.keys(mesas).filter(function (k) { return k === base || (k.indexOf(base) === 0 && /^[A-Z]$/.test(k.slice(base.length))); });
         var b = el("button", (abertas.length ? "aberta" : "") + (rasc.mesa === nm ? " atual" : ""), dois(n) + letra); b.type = "button";
         if (abertas.some(function (k) { return parada(mesas[k]); })) b.textContent = "⏰" + dois(n) + letra;
+        if (rascunhos[nm] && rascunhos[nm].itens.length) { b.textContent = "📝" + b.textContent; b.classList.add("aberta"); }
         var info = abertas.length === 1 && abertas[0] === base ? reais(totalMesa(mesas[base])).replace(/\s/g, "") : abertas.map(function (k) { return k.slice(base.length) || "•"; }).join(" ");
         b.appendChild(el("small", null, info));
         b.onclick = function () { usarMesa(nm); fecharFolha(); if (depois) depois(); };
@@ -499,11 +470,27 @@ var ATD = {
     ok.onclick = function () { var n = nomeMesa(inp.value); if (!n) { inp.focus(); return; } usarMesa(n); fecharFolha(); if (depois) depois(); };
     folhaRodape.appendChild(ok);
   };
+  /* cada mesa tem o seu próprio pedido em aberto: trocar de mesa NÃO leva os itens junto */
   var usarMesa = function (nm) {
+    if (rasc.mesa === nm) { pintarTopo(); return; }
+    var guardou = "";
+    if (rasc.mesa) {
+      if (rasc.itens.length || limpo(rasc.obs) || rasc.recados.length) { rascunhos[rasc.mesa] = rasc; guardou = rasc.mesa; }
+      else delete rascunhos[rasc.mesa];
+      rasc = rascunhos[nm] || { mesa: nm, cliente: "", itens: [], obs: "", recados: [] };
+      delete rascunhos[nm];
+    }
+    else if (rascunhos[nm]) { /* sem mesa escolhida: junta o que já foi lançado com o pedido guardado da mesa */
+      var g = rascunhos[nm]; delete rascunhos[nm];
+      g.itens = g.itens.concat(rasc.itens); if (limpo(rasc.cliente)) g.cliente = rasc.cliente;
+      rasc = g;
+    }
+    /* sem mesa escolhida e sem pedido guardado: os itens já lançados ficam para a mesa escolhida agora */
     rasc.mesa = nm;
     var m = mesas[nm];
     if (m && m.cliente && !rasc.cliente) rasc.cliente = m.cliente;
-    salvar(); pintarTopo(); toast("🍽️ " + nm); vibrar();
+    salvar(); pintarTopo(); atualizarBarra(); pintarLista(); vibrar();
+    toast(guardou ? "📝 Pedido da " + guardou + " guardado (não enviado) · agora " + nm : "🍽️ " + nm + (rasc.itens.length ? " · pedido em aberto" : ""));
   };
 
   /* ---------- contas das mesas ---------- */
@@ -646,8 +633,8 @@ var ATD = {
       var bt = function (txt, cls, fn) { var b = el("button", "btn btn--pequeno " + cls, txt); b.type = "button"; b.onclick = fn; ac.appendChild(b); };
       bt("+ Lançar mais", "btn--verde", function () { usarMesa(nm); fecharFolha(); });
       bt("🔁 Repetir bebidas", "btn--claro", function () { repetirBebidas(nm); });
-      bt("📋 Ver conta", "btn--claro", function () { verConta(nm); });
-      bt("🧾 Fechar conta", "btn--principal", function () { fecharConta(nm); });
+      bt("📋 Ver pedidos", "btn--claro", function () { verConta(nm); });
+      bt("✓ Liberar mesa", "btn--principal", function () { liberarMesa(nm); });
       card.appendChild(ac); folhaCorpo.appendChild(card);
     });
     folhaCorpo.appendChild(el("p", "desc", "Aqui aparece só o que foi lançado NESTE celular. O valor oficial da conta é o do caixa."));
@@ -661,7 +648,6 @@ var ATD = {
       if (b.length) ult = b;
     }
     if (!ult) { toast("Essa mesa ainda não pediu bebida"); return; }
-    if (rasc.mesa && rasc.mesa !== nm && rasc.itens.length) { toast("Envie ou limpe o pedido da " + rasc.mesa + " antes"); return; }
     usarMesa(nm);
     ult.forEach(function (i) { rasc.itens.push(JSON.parse(JSON.stringify(i))); });
     salvar(); atualizarBarra(); pintarLista(); abrirPedido();
@@ -670,7 +656,7 @@ var ATD = {
 
   var verConta = function (nm) {
     var m = mesas[nm];
-    abrirFolha("Conta · " + nm);
+    abrirFolha("Pedidos · " + nm);
     var linhas = linhasMesa(m);
     if (!linhas.length) folhaCorpo.appendChild(el("p", "vazio", "Nenhum item."));
     linhas.forEach(function (l) {
@@ -682,7 +668,7 @@ var ATD = {
       if (det.length) d.appendChild(el("div", "linha__det", det.join("\n")));
       folhaCorpo.appendChild(d);
     });
-    var tot = el("div", "total"); tot.append(el("span", null, "Total (neste celular)"), el("span", null, reais(totalMesa(m))));
+    var tot = el("div", "total"); tot.append(el("span", null, "Total lançado (neste celular)"), el("span", null, reais(totalMesa(m))));
     folhaCorpo.appendChild(tot);
     var gH = grupo("Pedidos enviados");
     m.rodadas.forEach(function (r, i) {
@@ -695,7 +681,7 @@ var ATD = {
       gH.appendChild(pr);
     });
     folhaCorpo.appendChild(gH);
-    var f = el("button", "btn btn--principal", "🧾 Fechar conta"); f.type = "button"; f.onclick = function () { fecharConta(nm); };
+    var f = el("button", "btn btn--principal", "✓ Liberar mesa"); f.type = "button"; f.onclick = function () { liberarMesa(nm); };
     var v = el("button", "btn btn--claro btn--pequeno", "Voltar para as mesas"); v.type = "button"; v.onclick = abrirMesas;
     folhaRodape.append(f, v);
   };
@@ -726,205 +712,11 @@ var ATD = {
     folhaRodape.append(b, v);
   };
 
-  /* ---------- calculadora com teclas (igual à do celular) ---------- */
-  var abrirCalculadora = function (totalMesaValor) {
-    var fundo = el("div", "calc"), caixa = el("div", "calc__caixa");
-    var conta = el("div", "calc__conta"), visor = el("div", "calc__visor", "0");
-    var expr = "", feito = false;
-    var mostrar = function (t) { return t.replace(/\*/g, " × ").replace(/\//g, " ÷ ").replace(/-/g, " − ").replace(/\+/g, " + ").replace(/\./g, ","); };
-    var resultado = function () {
-      var t = expr.replace(/[+\-*/.]+$/, "");
-      if (!t) return null;
-      try { var r = Function("return (" + t + ")")(); return isFinite(r) ? Math.round(r * 100) / 100 : null; } catch (e) { return null; }
-    };
-    var numTxt = function (r) { return r.toLocaleString("pt-BR", { minimumFractionDigits: r % 1 ? 2 : 0, maximumFractionDigits: 2 }); };
-    var pintar = function () {
-      conta.textContent = expr ? mostrar(expr) : "";
-      var r = resultado();
-      visor.textContent = r == null ? "0" : numTxt(r);
-    };
-    var tecla = function (k) {
-      var ops = "+-*/";
-      if (k === "C") { expr = ""; feito = false; }
-      else if (k === "⌫") { expr = expr.slice(0, -1); feito = false; }
-      else if (k === "=") { var r = resultado(); if (r != null) { expr = String(r); feito = true; } }
-      else if (ops.indexOf(k) > -1) {
-        if (!expr) { if (k === "-") expr = "-"; }
-        else if (ops.indexOf(expr.slice(-1)) > -1 || expr.slice(-1) === ".") expr = expr.slice(0, -1) + k;
-        else expr += k;
-        feito = false;
-      } else if (k === ".") {
-        if (feito) { expr = "0"; feito = false; }
-        var ult = expr.split(/[+\-*/]/).pop();
-        if (ult.indexOf(".") === -1) expr += (ult === "" ? "0" : "") + ".";
-      } else if (k === "T") { /* total da mesa */
-        var tv = String(totalMesaValor);
-        if (feito || !expr || "+-*/".indexOf(expr.slice(-1)) > -1) { expr = (feito ? "" : expr) + tv; feito = false; }
-      } else {
-        if (feito) { expr = ""; feito = false; }
-        expr += k;
-      }
-      pintar(); vibrar();
-    };
-    var teclas = el("div", "calc__teclas");
-    [["C", "⌫", "÷", "×"], ["7", "8", "9", "−"], ["4", "5", "6", "+"], ["1", "2", "3", "="], ["0", ",", totalMesaValor != null ? "Total" : ""]].forEach(function (lin) {
-      lin.forEach(function (t) {
-        if (!t) return;
-        var k = { "÷": "/", "×": "*", "−": "-", ",": ".", "Total": "T" }[t] || t;
-        var b = el("button", "calc__tecla" + ("C⌫".indexOf(t) > -1 ? " cinza" : "÷×−+".indexOf(t) > -1 ? " op" : t === "=" ? " igual" : t === "Total" ? " total" : t === "0" ? " zero" : ""), t === "Total" ? "Total " + reais(totalMesaValor) : t);
-        b.type = "button"; b.onclick = function () { tecla(k); };
-        teclas.appendChild(b);
-      });
-    });
-    var fechar = el("button", "btn btn--claro", "Fechar calculadora"); fechar.type = "button";
-    fechar.onclick = function () { fundo.remove(); };
-    fundo.addEventListener("click", function (e) { if (e.target === fundo) fundo.remove(); });
-    caixa.append(el("div", "calc__titulo", "🧮 Calculadora"), conta, visor, teclas, fechar);
-    fundo.appendChild(caixa); document.body.appendChild(fundo);
-  };
-
-  /* ---------- fechamento: formas de pagamento, calculadora e troco ---------- */
-  var centavos = function (v) { return Math.round(Number(v || 0) * 100); };
-  var lerValor = function (t) {
-    t = String(t || "").replace(/[^\d,.]/g, "");
-    if (t.indexOf(",") > -1) t = t.replace(/\./g, "").replace(",", ".");
-    var n = parseFloat(t); return isNaN(n) ? 0 : Math.round(n * 100) / 100;
-  };
-  var paraCampo = function (v) { return v ? v.toFixed(2).replace(".", ",") : ""; };
-  var FORMAS = [
-    { nome: "Dinheiro", icone: "💵" }, { nome: "Pix", icone: "⚡" },
-    { nome: "Cartão de débito", curto: "Débito", icone: "💳" }, { nome: "Cartão de crédito", curto: "Crédito", icone: "💳" }
-  ];
-  var fecharConta = function (nm) {
-    var m = mesas[nm], pessoas = 1, pags = [];
-    var total = function () { return totalMesa(m); };
-    var pago = function () { return pags.reduce(function (s, p) { return s + centavos(p.valor); }, 0) / 100; };
-    abrirFolha("Fechar conta · " + nm);
-
-    var resumo = el("div", "resumo-pag");
-    folhaCorpo.appendChild(resumo);
-
-    var gP = grupo("Dividir por quantas pessoas?", "(opcional)"), cada = el("p", "desc");
-    gP.appendChild(contador(1, function (v) { pessoas = v; desenharPags(); pintar(); }, 1, 30)); gP.appendChild(cada);
-    folhaCorpo.appendChild(gP);
-
-    var gF = grupo("Como o cliente vai pagar?", "(toque na forma; pode usar mais de uma)");
-    var botoes = el("div", "formas");
-    FORMAS.forEach(function (f) {
-      var b = el("button", "forma", f.icone + " " + (f.curto || f.nome)); b.type = "button";
-      b.onclick = function () {
-        var falta = Math.max(0, (centavos(total()) - centavos(pago())) / 100);
-        var v = pessoas > 1 ? Math.min(falta, Math.round(total() / pessoas * 100) / 100) : falta;
-        pags.push({ forma: f, valor: v, recebido: 0 }); desenharPags(); pintar();
-      };
-      botoes.appendChild(b);
-    });
-    gF.appendChild(botoes);
-    var listaPags = el("div"); gF.appendChild(listaPags);
-    folhaCorpo.appendChild(gF);
-
-    var desenharPags = function () {
-      listaPags.innerHTML = "";
-      pags.forEach(function (p, i) {
-        var box = el("div", "pag"), topo = el("div", "pag__topo");
-        topo.appendChild(el("b", null, p.forma.icone + " " + p.forma.nome));
-        var x = el("button", "x", "Tirar"); x.type = "button";
-        x.onclick = function () { pags.splice(i, 1); desenharPags(); pintar(); };
-        topo.appendChild(x); box.appendChild(topo);
-        var lin = el("label", "pag__linha"); lin.appendChild(el("span", null, "Valor R$"));
-        var inp = el("input", "campo pag__valor"); inp.inputMode = "decimal"; inp.value = paraCampo(p.valor);
-        inp.oninput = function () { p.valor = lerValor(inp.value); pintar(); };
-        lin.appendChild(inp); box.appendChild(lin);
-        var atalhos = el("div", "pag__atalhos");
-        var atalho = function (txt, fn) { var b = el("button", "recado", txt); b.type = "button"; b.onclick = function () { fn(); inp.value = paraCampo(p.valor); pintar(); }; atalhos.appendChild(b); };
-        atalho("O que falta", function () { var outros = pago() - p.valor; p.valor = Math.max(0, (centavos(total()) - centavos(outros)) / 100); });
-        if (pessoas > 1) atalho("1 pessoa (" + reais(total() / pessoas) + ")", function () { p.valor = Math.round(total() / pessoas * 100) / 100; });
-        box.appendChild(atalhos);
-        if (p.forma.nome === "Dinheiro") {
-          var lr = el("label", "pag__linha"); lr.appendChild(el("span", null, "Recebeu R$"));
-          var rec = el("input", "campo pag__valor"); rec.inputMode = "decimal"; rec.placeholder = "para calcular o troco"; rec.value = paraCampo(p.recebido);
-          var troco = el("p", "pag__troco");
-          var pintaTroco = function () {
-            var t = (centavos(p.recebido) - centavos(p.valor)) / 100;
-            troco.textContent = !p.recebido ? "" : t >= 0 ? "Troco: " + reais(t) : "Faltam " + reais(-t) + " no dinheiro recebido";
-            troco.classList.toggle("ruim", t < 0);
-          };
-          rec.oninput = function () { p.recebido = lerValor(rec.value); pintaTroco(); };
-          inp.addEventListener("input", pintaTroco);
-          lr.appendChild(rec); box.appendChild(lr); box.appendChild(troco); pintaTroco();
-          p.pintaTroco = pintaTroco;
-        }
-        if (p.forma.nome === "Pix") box.appendChild(el("p", "desc", "Confira o Pix caindo na conta antes de liberar a mesa."));
-        listaPags.appendChild(box);
-      });
-    };
-
-    var bCalc = el("button", "btn btn--claro", "🧮 Abrir calculadora"); bCalc.type = "button"; bCalc.style.marginBottom = "14px";
-    bCalc.onclick = function () { abrirCalculadora(total()); };
-    folhaCorpo.appendChild(bCalc);
-
-    var gO = grupo("Observação", "(opcional)"), ob = el("input", "campo"); ob.maxLength = 120; ob.placeholder = "Ex.: levar a maquininha na mesa";
-    gO.appendChild(ob); folhaCorpo.appendChild(gO);
-
-    var enviar = el("button", "btn btn--principal"); enviar.type = "button";
-    var soConta = el("button", "btn btn--claro btn--pequeno", "Só mandar a conta (cliente ainda vai pagar)"); soConta.type = "button";
-    var erro = el("p", "erro"); erro.hidden = true;
-
-    var pintar = function () {
-      var t = total(), pg = pago(), falta = (centavos(t) - centavos(pg)) / 100;
-      resumo.innerHTML = "";
-      var linha = function (a, b, cls) { var p = el("div", "resumo-pag__linha " + (cls || "")); p.append(el("span", null, a), el("span", null, b)); resumo.appendChild(p); };
-      linha("Total da mesa", reais(t), "forte");
-      linha("Já lançado em pagamentos", reais(pg));
-      if (falta > 0) linha("Falta", reais(falta), "falta");
-      else if (falta < 0) linha("Passou do total", reais(-falta), "falta");
-      else linha("Conferido", "✓ fechou certinho", "ok");
-      cada.textContent = pessoas > 1 ? reais(t / pessoas) + " para cada (aproximado)" : "";
-      enviar.textContent = falta === 0 && pags.length ? "Mandar fechamento para o caixa" : "Mandar fechamento (" + (falta > 0 ? "falta " + reais(falta) : falta < 0 ? "passou " + reais(-falta) : "escolha a forma") + ")";
-      enviar.classList.toggle("btn--desligado", !(falta === 0 && pags.length));
-      erro.hidden = true;
-    };
-
-    var mensagem = function (comPagamento) {
-      var L = cabecalho(comPagamento ? "🧾 FECHAMENTO" : "🧾 CONTA PARA CONFERIR", nm, m.cliente);
-      L.push(sep);
-      linhasMesa(m).forEach(function (l) { L.push(l.qtd + "x " + l.nome + " · " + reais(l.unit * l.qtd)); l.detalhes.forEach(function (d) { L.push("  - " + d); }); });
-      L.push(sep);
-      L.push("💰 " + forte("Total: " + reais(total())));
-      if (pessoas > 1) L.push("👥 " + forte("Dividido por " + pessoas + ": " + reais(total() / pessoas) + " cada"));
-      if (comPagamento) {
-        L.push(sep); L.push("*💳 PAGAMENTOS*");
-        pags.forEach(function (p) {
-          var t = p.forma.icone + " " + forte(p.forma.nome + ": " + reais(p.valor));
-          if (p.forma.nome === "Dinheiro" && p.recebido) t += " (recebeu " + reais(p.recebido) + " · troco " + reais(Math.max(0, centavos(p.recebido) - centavos(p.valor)) / 100) + ")";
-          L.push(t);
-        });
-        L.push("✅ " + forte("Conferido: pago " + reais(pago()) + " · falta R$ 0,00"));
-      } else L.push("⏳ " + forte("Cliente ainda vai pagar"));
-      if (limpo(ob.value)) L.push("📝 " + forte("Obs.: " + ob.value));
-      L.push("_Somado pelo celular do atendente. Confira com os lançamentos do caixa._");
-      return L.join("\n");
-    };
-    enviar.onclick = function () {
-      var falta = (centavos(total()) - centavos(pago())) / 100;
-      var problema = !pags.length ? "Toque na forma de pagamento (Dinheiro, Pix, Débito ou Crédito)." :
-        falta > 0 ? "Ainda falta " + reais(falta) + ". Ajuste os valores ou toque em \"O que falta\"." :
-        falta < 0 ? "Os pagamentos passaram " + reais(-falta) + " do total. Ajuste os valores." :
-        pags.some(function (p) { return p.forma.nome === "Dinheiro" && p.recebido && p.recebido < p.valor; }) ? "O dinheiro recebido é menor que o valor em dinheiro." : "";
-      if (problema) { erro.textContent = problema; erro.hidden = false; erro.scrollIntoView({ block: "center" }); return; }
-      abrirWhats(mensagem(true), function () { liberarMesa(nm); }, "✓ Enviei o fechamento");
-    };
-    soConta.onclick = function () { abrirWhats(mensagem(false), function () { toast("Conta enviada · mesa continua aberta"); }, "✓ Enviei a conta"); };
-    folhaCorpo.appendChild(erro);
-    var v = el("button", "btn btn--claro btn--pequeno", "Voltar"); v.type = "button"; v.onclick = function () { verConta(nm); };
-    folhaRodape.append(enviar, soConta, v);
-    pintar();
-  };
   var liberarMesa = function (nm, perguntar) {
     abrirFolha("Liberar a " + nm + "?");
-    folhaCorpo.appendChild(el("p", "desc", "Quando o cliente pagar e sair, libere a mesa. Ela some da lista deste celular e fica livre para o próximo cliente."));
-    var s = el("button", "btn btn--verde", "Cliente pagou · liberar a mesa"); s.type = "button";
-    s.onclick = function () { delete mesas[nm]; if (rasc.mesa === nm && !rasc.itens.length) { rasc.mesa = ""; rasc.cliente = ""; } salvar(); pintarTopo(); atualizarBarra(); fecharFolha(); toast("✓ " + nm + " liberada"); };
+    folhaCorpo.appendChild(el("p", "desc", "Quando o cliente for embora (a conta é fechada no caixa), libere a mesa. Ela some da lista deste celular e fica livre para o próximo cliente."));
+    var s = el("button", "btn btn--verde", "Liberar a mesa"); s.type = "button";
+    s.onclick = function () { delete mesas[nm]; delete rascunhos[nm]; if (rasc.mesa === nm && !rasc.itens.length) { rasc.mesa = ""; rasc.cliente = ""; } salvar(); pintarTopo(); atualizarBarra(); fecharFolha(); toast("✓ " + nm + " liberada"); };
     var n = el("button", "btn btn--claro btn--pequeno", "Ainda não, deixar aberta"); n.type = "button"; n.onclick = fecharFolha;
     folhaRodape.append(s, n);
   };
