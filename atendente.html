@@ -274,6 +274,19 @@ var ATD = {
   };
   var ultimoMs = function (m) { var r = m.rodadas[m.rodadas.length - 1]; return r && r.ms; };
   var parada = function (m) { var u = ultimoMs(m); return u && (Date.now() - u) / 60000 >= (ATD.alertaMinutos || 30); };
+  /* virada do dia: às 6h (hora de Codó) cada celular esvazia sozinho as mesas da noite anterior */
+  var diaServico = function (ms) { return new Date(ms - 9 * 3600000).toISOString().slice(0, 10); }; /* -3h fuso, -6h virada */
+  var limparDiaAnterior = function () {
+    var hoje = diaServico(Date.now()), mudou = false;
+    Object.keys(mesas).forEach(function (k) {
+      var m = mesas[k], r = m.rodadas[m.rodadas.length - 1], u = (r && r.ms) || m.abertaMs;
+      if (!u || diaServico(u) !== hoje) { delete mesas[k]; mudou = true; }
+    });
+    if (lembrar("atd-dia", "") !== hoje) { rascunhos = {}; guardar("atd-dia", hoje); mudou = true; }
+    if (mudou) { guardar("atd-mesas", mesas); guardar("atd-rascunhos", rascunhos); }
+    return mudou;
+  };
+  limparDiaAnterior();
   /* limpeza geral pedida pelo dono (vale uma vez por celular) */
   (function () {
     var L = ATD.limpeza; if (!L || !L.ate || lembrar("atd-limpeza", "") === L.id) return;
@@ -714,7 +727,7 @@ var ATD = {
 
   var liberarMesa = function (nm, perguntar) {
     abrirFolha("Liberar a " + nm + "?");
-    folhaCorpo.appendChild(el("p", "desc", "Quando o cliente for embora (a conta é fechada no caixa), libere a mesa. Ela some da lista deste celular e fica livre para o próximo cliente."));
+    folhaCorpo.appendChild(el("p", "desc", "Quando a conta for fechada no caixa e o cliente sair, libere a mesa: ela fica vazia para o próximo cliente. Se esquecer, às 6h da manhã todas as mesas se esvaziam sozinhas."));
     var s = el("button", "btn btn--verde", "Liberar a mesa"); s.type = "button";
     s.onclick = function () { delete mesas[nm]; delete rascunhos[nm]; if (rasc.mesa === nm && !rasc.itens.length) { rasc.mesa = ""; rasc.cliente = ""; } salvar(); pintarTopo(); atualizarBarra(); fecharFolha(); toast("✓ " + nm + " liberada"); };
     var n = el("button", "btn btn--claro btn--pequeno", "Ainda não, deixar aberta"); n.type = "button"; n.onclick = fecharFolha;
@@ -1026,7 +1039,7 @@ var ATD = {
         faltaPlanilha = lista; if (mudou) pintarLista();
       }, function () {});
   };
-  setInterval(function () { carregarFaltas(); atualizarBarra(); }, 120000);
+  setInterval(function () { carregarFaltas(); if (limparDiaAnterior()) pintarTopo(); atualizarBarra(); }, 120000);
   document.addEventListener("visibilitychange", function () { if (!document.hidden) { carregarFaltas(); atualizarBarra(); } });
   var carregarDoDia = function () {
     var dd = c.cardapioDoDia; if (!dd) return;
