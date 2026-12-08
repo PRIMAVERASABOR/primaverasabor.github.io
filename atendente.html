@@ -125,6 +125,13 @@
     .pag__troco.ruim { color: var(--vermelho); }
     .calc__res { font-size: 1.3em; font-weight: 800; margin: 6px 2px 0; color: var(--verde); }
     .btn--desligado { opacity: .55; }
+    .item.em-falta { opacity: .55; }
+    .item.em-falta .item__nome { text-decoration: line-through; }
+    .item.em-falta .btn-escolher { background: var(--vermelho); }
+    .op-falta { opacity: .5; text-decoration: line-through; }
+    .mesa-card.parada { box-shadow: inset 4px 0 0 var(--vermelho); }
+    .alerta-mesa { color: var(--vermelho) !important; font-weight: 800; }
+    .barra__mesas.alerta { border-color: var(--vermelho); color: var(--vermelho); }
     /* Mesas */
     .grade { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 12px; }
     .grade button { border: 0; background: #fff; border-radius: 12px; padding: 14px 0 10px; font-weight: 800; font-size: 1.15em; color: var(--verde); box-shadow: 0 1px 3px rgba(0,0,0,.08); line-height: 1.1; }
@@ -153,7 +160,7 @@
     <div class="topo__linha">
       <img class="topo__logo" src="arte-logo.webp" alt="">
       <div class="topo__titulo"><b>Lançar pedido</b><small id="status">Carregando o cardápio…</small></div>
-      <button class="chip-topo" id="btn-atendente" type="button">👤</button>
+      <button class="chip-topo" id="btn-atendente" type="button">☰</button>
     </div>
     <button class="mesa-btn vazia" id="btn-mesa" type="button"><span id="mesa-txt">Escolher a mesa</span><small id="mesa-info">obrigatório</small></button>
     <input class="cliente" id="cliente" type="text" maxlength="40" placeholder="Nome do cliente (opcional)" autocomplete="off">
@@ -219,7 +226,9 @@ var ATD = {
   // Categorias que entram no botão "Repetir bebidas"
   bebidas: ["Drinks", "Cervejas", "Vinhos e doses", "Sucos e refrigerantes"],
   // Recados rápidos (um toque) para o pedido
-  recados: ["Bebidas primeiro", "Servir tudo junto", "Cliente com pressa", "Embalar para viagem"]
+  recados: ["Bebidas primeiro", "Servir tudo junto", "Cliente com pressa", "Embalar para viagem"],
+  // Mesa sem pedido há mais de X minutos fica em destaque (hora de oferecer mais uma rodada)
+  alertaMinutos: 30
 };
 
 (function () {
@@ -252,7 +261,24 @@ var ATD = {
   rasc.mesa = rasc.mesa || ""; rasc.cliente = rasc.cliente || ""; rasc.itens = Array.isArray(rasc.itens) ? rasc.itens : []; rasc.obs = rasc.obs || ""; rasc.recados = rasc.recados || [];
   var mesas = lembrar("atd-mesas", {}); /* { "Mesa 7": { cliente, abertaEm, rodadas: [{hora, itens, obs}], cancelados: [] } } */
   var uso = lembrar("atd-uso", {});    /* quantas vezes cada item foi lançado (para "Mais pedidos") */
-  var salvar = function () { guardar("atd-rascunho", rasc); guardar("atd-mesas", mesas); guardar("atd-uso", uso); };
+  var faltaPlanilha = []; /* itens em falta escritos na planilha (aba "Exceção do dia", Tipo = Falta) */
+  var faltaLocal = lembrar("atd-falta", {}); /* avisados neste celular: { texto: quando } (vale 12 horas) */
+  Object.keys(faltaLocal).forEach(function (k) { if (Date.now() - faltaLocal[k] > 12 * 3600000) delete faltaLocal[k]; });
+  var listaFaltas = function () { return faltaPlanilha.concat(Object.keys(faltaLocal)).map(semAcento).filter(Boolean); };
+  var emFalta = function (nome) {
+    var n = semAcento(nome);
+    return listaFaltas().some(function (f) { return n === f || (f.length >= 4 && n.indexOf(f) > -1); });
+  };
+  var haQuanto = function (ms) {
+    if (!ms) return "";
+    var min = Math.max(0, Math.floor((Date.now() - ms) / 60000));
+    if (min < 1) return "agora";
+    if (min < 60) return min + " min";
+    var h = Math.floor(min / 60), r = min % 60; return h + "h" + (r < 10 ? "0" : "") + r;
+  };
+  var ultimoMs = function (m) { var r = m.rodadas[m.rodadas.length - 1]; return r && r.ms; };
+  var parada = function (m) { var u = ultimoMs(m); return u && (Date.now() - u) / 60000 >= (ATD.alertaMinutos || 30); };
+  var salvar = function () { guardar("atd-falta", faltaLocal); guardar("atd-rascunho", rasc); guardar("atd-mesas", mesas); guardar("atd-uso", uso); };
 
   /* ---------- entrada com nome e senha ---------- */
   var pedirEntrada = function () {
@@ -269,12 +295,49 @@ var ATD = {
   };
   if (!atendente || lembrar("atd-ok", "") !== String(ATD.senha)) pedirEntrada();
   $("btn-atendente").onclick = function () {
-    abrirFolha("Atendente");
-    folhaCorpo.appendChild(el("p", "desc", "Neste celular está entrando como " + (atendente || "—") + ". As mesas abertas continuam guardadas aqui."));
-    var b = el("button", "btn btn--verde", "Trocar de atendente"); b.type = "button";
-    b.onclick = function () { fecharFolha(); guardar("atd-ok", ""); atendente = ""; pedirEntrada(); };
-    folhaRodape.appendChild(b);
+    abrirFolha("Menu");
+    var b1 = el("button", "btn btn--principal", "⚠️ Avisar que acabou um item"); b1.type = "button"; b1.onclick = avisarFalta;
+    folhaCorpo.appendChild(b1);
+    var g = grupo("Em falta agora"); g.style.marginTop = "14px";
+    if (!faltaPlanilha.length && !Object.keys(faltaLocal).length) g.appendChild(el("p", "desc", "Nada em falta. 🎉"));
+    faltaPlanilha.forEach(function (f) { var l = el("div", "linha"), t = el("div", "linha__topo"); t.append(el("span", "linha__nome", f), el("small", "desc", "planilha")); l.appendChild(t); g.appendChild(l); });
+    Object.keys(faltaLocal).forEach(function (f) {
+      var l = el("div", "linha"), t = el("div", "linha__topo"), v = el("button", "recado", "Voltou ✓"); v.type = "button";
+      v.onclick = function () {
+        var L = ["*✅ VOLTOU: " + limpo(f).toLocaleUpperCase("pt-BR") + "*", "🧑‍🍳 Avisado por " + limpo(atendente) + " · " + agoraCodo().hora];
+        abrirWhats(L.join("\n"), function () { delete faltaLocal[f]; salvar(); pintarLista(); toast("✓ " + f + " voltou"); }, "✓ Avisei que voltou");
+      };
+      t.append(el("span", "linha__nome", f), v); l.appendChild(t); g.appendChild(l);
+    });
+    folhaCorpo.appendChild(g);
+    folhaCorpo.appendChild(el("p", "desc", "Para valer em todos os celulares, o caixa escreve na planilha (aba Exceção do dia): coluna A = Falta, coluna B = nome do item. Apagou a linha, o item volta."));
+    folhaCorpo.appendChild(el("p", "desc", "Entrando como " + (atendente || "—") + "."));
+    var b2 = el("button", "btn btn--claro btn--pequeno", "Trocar de atendente"); b2.type = "button";
+    b2.onclick = function () { fecharFolha(); guardar("atd-ok", ""); atendente = ""; pedirEntrada(); };
+    folhaRodape.appendChild(b2);
   };
+  var avisarFalta = function () {
+    abrirFolha("O que acabou?");
+    var inp = el("input", "campo"); inp.placeholder = "Ex.: Heineken 600ml, Guaraná Jesus, Calabresa"; inp.maxLength = 40;
+    var sug = el("div", "recados"); sug.style.marginTop = "10px";
+    var nomes = [];
+    menu.forEach(function (ct) { (ct.itens || []).forEach(function (it) { if (it.pedir !== false) nomes.push(it.nome); (it.opcoes ? it.opcoes.lista : []).forEach(function (o) { if (nomes.indexOf(o) < 0 && !/·/.test(o)) nomes.push(o); }); }); });
+    inp.oninput = function () {
+      sug.innerHTML = ""; var q = semAcento(inp.value); if (q.length < 2) return;
+      nomes.filter(function (n) { return semAcento(n).indexOf(q) > -1; }).slice(0, 8).forEach(function (n) {
+        var b = el("button", "recado", n); b.type = "button"; b.onclick = function () { inp.value = n; sug.innerHTML = ""; }; sug.appendChild(b);
+      });
+    };
+    folhaCorpo.append(el("p", "desc", "Escreva ou toque numa sugestão. Escrever só \"Heineken\" marca todas as Heinekens."), inp, sug);
+    var env = el("button", "btn btn--principal", "Avisar o grupo"); env.type = "button";
+    env.onclick = function () {
+      var t = limpo(inp.value); if (!t) { inp.focus(); return; }
+      var L = ["*⚠️ ACABOU: " + t.toLocaleUpperCase("pt-BR") + "*", "🧑‍🍳 Avisado por " + limpo(atendente) + " · " + agoraCodo().hora, "_Caixa: marque na planilha para sumir de todos os celulares._"];
+      abrirWhats(L.join("\n"), function () { faltaLocal[t] = Date.now(); salvar(); pintarLista(); toast("⚠️ " + t + " marcado em falta"); }, "✓ Avisei o grupo");
+    };
+    folhaRodape.appendChild(env);
+  };
+
 
   /* ---------- folha (janela de baixo) ---------- */
   var folha = $("folha"), folhaTitulo = $("folha-titulo"), folhaCorpo = $("folha-corpo"), folhaRodape = $("folha-rodape");
@@ -307,7 +370,7 @@ var ATD = {
     var m = mesas[rasc.mesa];
     $("mesa-info").textContent = rasc.mesa ? (m ? m.rodadas.length + (m.rodadas.length === 1 ? " pedido · " : " pedidos · ") + reais(totalMesa(m)) : "mesa nova · trocar") : "obrigatório";
     $("cliente").value = rasc.cliente;
-    $("btn-atendente").textContent = "👤 " + (atendente || "Entrar");
+    $("btn-atendente").textContent = "☰ " + (atendente || "Menu");
   };
   $("cliente").addEventListener("input", function () { rasc.cliente = this.value; salvar(); });
   $("btn-mesa").onclick = function () { escolherMesa(); };
@@ -335,6 +398,7 @@ var ATD = {
         var base = "Mesa " + dois(n), nm = base + letra;
         var abertas = Object.keys(mesas).filter(function (k) { return k === base || (k.indexOf(base) === 0 && /^[A-Z]$/.test(k.slice(base.length))); });
         var b = el("button", (abertas.length ? "aberta" : "") + (rasc.mesa === nm ? " atual" : ""), dois(n) + letra); b.type = "button";
+        if (abertas.some(function (k) { return parada(mesas[k]); })) b.textContent = "⏰" + dois(n) + letra;
         var info = abertas.length === 1 && abertas[0] === base ? reais(totalMesa(mesas[base])).replace(/\s/g, "") : abertas.map(function (k) { return k.slice(base.length) || "•"; }).join(" ");
         b.appendChild(el("small", null, info));
         b.onclick = function () { usarMesa(nm); fecharFolha(); if (depois) depois(); };
@@ -435,9 +499,9 @@ var ATD = {
     if (!rasc.itens.length) return;
     abrirWhats(mensagemPedido(), function () {
       var nm = rasc.mesa;
-      var m = mesas[nm] || (mesas[nm] = { cliente: "", abertaEm: agoraCodo().hora, rodadas: [], cancelados: [] });
+      var m = mesas[nm] || (mesas[nm] = { cliente: "", abertaEm: agoraCodo().hora, abertaMs: Date.now(), rodadas: [], cancelados: [] });
       if (limpo(rasc.cliente)) m.cliente = limpo(rasc.cliente);
-      m.rodadas.push({ hora: agoraCodo().hora, itens: rasc.itens, obs: rasc.recados.concat(limpo(rasc.obs) ? [limpo(rasc.obs)] : []).join(" · ") });
+      m.rodadas.push({ hora: agoraCodo().hora, ms: Date.now(), itens: rasc.itens, obs: rasc.recados.concat(limpo(rasc.obs) ? [limpo(rasc.obs)] : []).join(" · ") });
       rasc.itens.forEach(function (i) { uso[i.base || i.nome] = (uso[i.base || i.nome] || 0) + i.qtd; });
       rasc = { mesa: "", cliente: "", itens: [], obs: "", recados: [] }; /* próximo pedido: escolhe a mesa de novo (evita mesa errada) */
       salvar(); pintarTopo(); pintarLista(); atualizarBarra();
@@ -494,7 +558,8 @@ var ATD = {
       var m = mesas[nm], card = el("div", "mesa-card"), h = el("h4");
       h.append(el("span", null, "🍽️ " + nm + (m.cliente ? " · " + m.cliente : "")), el("span", null, reais(totalMesa(m))));
       card.appendChild(h);
-      card.appendChild(el("p", null, m.rodadas.length + (m.rodadas.length === 1 ? " pedido" : " pedidos") + " · aberta às " + m.abertaEm + " · último às " + (m.rodadas[m.rodadas.length - 1] || {}).hora));
+      card.appendChild(el("p", null, m.rodadas.length + (m.rodadas.length === 1 ? " pedido" : " pedidos") + " · aberta às " + m.abertaEm + (m.abertaMs ? " (há " + haQuanto(m.abertaMs) + ")" : "") + " · último pedido " + (ultimoMs(m) ? "há " + haQuanto(ultimoMs(m)) : "às " + (m.rodadas[m.rodadas.length - 1] || {}).hora)));
+      if (parada(m)) { card.classList.add("parada"); card.appendChild(el("p", "alerta-mesa", "⏰ " + haQuanto(ultimoMs(m)) + " sem pedir. Que tal oferecer mais uma rodada?")); }
       var ac = el("div", "acoes");
       var bt = function (txt, cls, fn) { var b = el("button", "btn btn--pequeno " + cls, txt); b.type = "button"; b.onclick = fn; ac.appendChild(b); };
       bt("+ Lançar mais", "btn--verde", function () { usarMesa(nm); fecharFolha(); });
@@ -731,7 +796,9 @@ var ATD = {
     $("barra-qtd").textContent = n ? "Ver pedido (" + n + (n === 1 ? " item)" : " itens)") : "Pedido vazio";
     $("barra-valor").textContent = n ? reais(totalItens(rasc.itens)) : "";
     var q = Object.keys(mesas).length;
-    $("btn-mesas").textContent = "🍽️ Mesas" + (q ? " (" + q + ")" : "");
+    var paradas = Object.keys(mesas).filter(function (k) { return parada(mesas[k]); }).length;
+    $("btn-mesas").textContent = "🍽️ Mesas" + (q ? " (" + q + ")" : "") + (paradas ? " ⏰" + paradas : "");
+    $("btn-mesas").classList.toggle("alerta", paradas > 0);
   };
   $("btn-pedido").onclick = abrirPedido;
 
@@ -762,7 +829,7 @@ var ATD = {
       tams.forEach(function (t, i) { gT.appendChild(opcao("radio", "tam", i, t.nome + " · " + t.fatias + " fatias", reais(t.preco), i === 2)); });
       form.appendChild(gT);
       var gS = grupo("Sabores", " "), dicaS = gS.querySelector(".grupo__dica");
-      sabores.forEach(function (s) { gS.appendChild(opcao("checkbox", "sabor", s, s, "", s === it.nome)); });
+      sabores.forEach(function (s) { var f = emFalta(s), o = opcao("checkbox", "sabor", s, s, f ? "em falta" : "", s === it.nome && !f); if (f) { o.classList.add("op-falta"); o.querySelector("input").disabled = true; } gS.appendChild(o); });
       form.appendChild(gS);
       var limite = function () { var t = tams[ler("tam")[0]]; return t ? t.sabores : 1; };
       var ordem = it.nome && sabores.indexOf(it.nome) > -1 ? [it.nome] : [];
@@ -811,7 +878,8 @@ var ATD = {
       else if (it.pratoDoDia && !doDia) form.appendChild(el("p", "desc", "O cardápio do dia não carregou. Escreva o arroz e os acompanhamentos na observação."));
       if (opcoes) {
         var gOp = grupo(opcoes.titulo || "Escolha", opcoes === it.opcoes ? undefined : "(escolha 1)");
-        opcoes.lista.forEach(function (o, i) { gOp.appendChild(opcao("radio", "op", o, o, "", i === 0)); });
+        var primeira = opcoes.lista.filter(function (o) { return !emFalta(o); })[0];
+        opcoes.lista.forEach(function (o) { var f = emFalta(o), l = opcao("radio", "op", o, o, f ? "em falta" : "", o === primeira); if (f) { l.classList.add("op-falta"); l.querySelector("input").disabled = true; } gOp.appendChild(l); });
         form.appendChild(gOp);
       }
       var ex = it.extra;
@@ -892,6 +960,12 @@ var ATD = {
     var row = el("div", "item"), txt = el("div", "item__txt");
     txt.append(el("div", "item__nome", it.nome), el("div", "item__preco", precoTexto(it)));
     row.appendChild(txt);
+    if (emFalta(it.nome)) {
+      row.classList.add("em-falta");
+      var bf = el("button", "btn-escolher", "Em falta"); bf.type = "button"; bf.disabled = true;
+      row.appendChild(bf); row.onclick = function () { toast("⚠️ " + it.nome + " está em falta"); };
+      return row;
+    }
     var n = qtdNoPedido(it);
     if (n) row.classList.add("tem");
     if (ehSimples(it)) {
@@ -1009,6 +1083,19 @@ var ATD = {
     var ops = p[0].length === 4 ? [ano(p[0]) + "-" + dois(p[1]) + "-" + dois(p[2])] : [ano(p[2]) + "-" + dois(p[1]) + "-" + dois(p[0]), ano(p[2]) + "-" + dois(p[0]) + "-" + dois(p[1])];
     return ops.indexOf(hoje) > -1 ? d : null;
   };
+  var carregarFaltas = function () {
+    var u = c && c.cardapioDoDia && c.cardapioDoDia.planilha; if (!u || !window.fetch) return;
+    fetch(u + (u.indexOf("?") > -1 ? "&" : "?") + "t=" + Date.now(), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
+      .then(function (txt) {
+        var lista = [];
+        txt.split(/\r?\n/).forEach(function (linha) { var cols = csvLinha(linha), t = semAcento(cols[0]), item = (cols[1] || "").replace(/\*/g, "").trim(); if (item && /^(falta|em falta|acabou)/.test(t)) lista.push(item); });
+        var mudou = lista.join("|") !== faltaPlanilha.join("|");
+        faltaPlanilha = lista; if (mudou) pintarLista();
+      }, function () {});
+  };
+  setInterval(function () { carregarFaltas(); atualizarBarra(); }, 120000);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) { carregarFaltas(); atualizarBarra(); } });
   var carregarDoDia = function () {
     var dd = c.cardapioDoDia; if (!dd) return;
     var baixar = function (u) { return fetch(u + (u.indexOf("?") > -1 ? "&" : "?") + "t=" + Date.now(), { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); }); };
@@ -1039,7 +1126,7 @@ var ATD = {
     menu.forEach(function (ct) { if (/espetinho/i.test(ct.categoria || "")) (ct.itens || []).forEach(function (x) { if (!/especial/i.test(x.nome)) x.pratoDoDia = true; }); });
     numero = String(ATD.whatsappCaixa || c.whatsapp || "").replace(/\D/g, "");
     $("status").textContent = (deCache ? "⚠️ Sem internet: cardápio salvo" : "Cardápio e preços do site");
-    pintarCats(); pintarLista(); atualizarBarra(); pintarTopo(); ajustarTopo(); carregarDoDia();
+    pintarCats(); pintarLista(); atualizarBarra(); pintarTopo(); ajustarTopo(); carregarDoDia(); carregarFaltas();
     return true;
   };
   var extrair = function (html) {
