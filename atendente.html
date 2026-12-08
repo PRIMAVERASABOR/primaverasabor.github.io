@@ -108,6 +108,23 @@
     .recado { border: 1.5px solid var(--verde); background: #fff; color: var(--verde); border-radius: 999px; padding: 8px 12px; font-size: .88em; font-weight: 600; }
     .recado.ativo { background: var(--verde); color: #fff; }
 
+    .resumo-pag { background: #fff; border-radius: 14px; padding: 10px 12px; margin-bottom: 14px; }
+    .resumo-pag__linha { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; }
+    .resumo-pag__linha.forte { font-weight: 800; font-size: 1.1em; }
+    .resumo-pag__linha.falta { color: var(--vermelho); font-weight: 800; }
+    .resumo-pag__linha.ok { color: #1d7a3e; font-weight: 800; }
+    .formas { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .forma { border: 0; background: var(--verde); color: #fff; border-radius: 12px; padding: 13px 8px; font-weight: 800; font-size: .95em; }
+    .pag { background: #fff; border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; box-shadow: inset 4px 0 0 var(--mostarda); }
+    .pag__topo { display: flex; justify-content: space-between; align-items: center; }
+    .pag__linha { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+    .pag__linha span { width: 88px; flex: none; font-size: .9em; color: var(--cinza); }
+    .pag__valor { font-size: 1.1em; font-weight: 700; padding: 9px 10px; }
+    .pag__atalhos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .pag__troco { margin: 8px 0 0; font-weight: 800; color: #1d7a3e; font-size: 1.05em; }
+    .pag__troco.ruim { color: var(--vermelho); }
+    .calc__res { font-size: 1.3em; font-weight: 800; margin: 6px 2px 0; color: var(--verde); }
+    .btn--desligado { opacity: .55; }
     /* Mesas */
     .grade { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 12px; }
     .grade button { border: 0; background: #fff; border-radius: 12px; padding: 14px 0 10px; font-weight: 800; font-size: 1.15em; color: var(--verde); box-shadow: 0 1px 3px rgba(0,0,0,.08); line-height: 1.1; }
@@ -534,40 +551,149 @@ var ATD = {
     folhaRodape.append(b, v);
   };
 
+  /* ---------- fechamento: formas de pagamento, calculadora e troco ---------- */
+  var centavos = function (v) { return Math.round(Number(v || 0) * 100); };
+  var lerValor = function (t) {
+    t = String(t || "").replace(/[^\d,.]/g, "");
+    if (t.indexOf(",") > -1) t = t.replace(/\./g, "").replace(",", ".");
+    var n = parseFloat(t); return isNaN(n) ? 0 : Math.round(n * 100) / 100;
+  };
+  var paraCampo = function (v) { return v ? v.toFixed(2).replace(".", ",") : ""; };
+  var FORMAS = [
+    { nome: "Dinheiro", icone: "💵" }, { nome: "Pix", icone: "⚡" },
+    { nome: "Cartão de débito", curto: "Débito", icone: "💳" }, { nome: "Cartão de crédito", curto: "Crédito", icone: "💳" }
+  ];
   var fecharConta = function (nm) {
-    var m = mesas[nm], pessoas = 1;
+    var m = mesas[nm], pessoas = 1, pags = [];
+    var total = function () { return totalMesa(m); };
+    var pago = function () { return pags.reduce(function (s, p) { return s + centavos(p.valor); }, 0) / 100; };
     abrirFolha("Fechar conta · " + nm);
-    var tot = el("div", "total"); tot.append(el("span", null, "Total (neste celular)"), el("span", null, reais(totalMesa(m))));
-    folhaCorpo.appendChild(tot);
-    var gP = grupo("Dividir por quantas pessoas?"), cada = el("p", "desc");
-    var pintarCada = function () { cada.textContent = pessoas > 1 ? reais(totalMesa(m) / pessoas) + " para cada (aproximado)" : "Sem divisão"; };
-    gP.appendChild(contador(1, function (v) { pessoas = v; pintarCada(); }, 1, 30)); gP.appendChild(cada); pintarCada();
+
+    var resumo = el("div", "resumo-pag");
+    folhaCorpo.appendChild(resumo);
+
+    var gP = grupo("Dividir por quantas pessoas?", "(opcional)"), cada = el("p", "desc");
+    gP.appendChild(contador(1, function (v) { pessoas = v; desenharPags(); pintar(); }, 1, 30)); gP.appendChild(cada);
     folhaCorpo.appendChild(gP);
-    var gF = grupo("Como vai pagar?", "(opcional)");
-    var formas = ((c && c.pagamentos) || ["Pix", "Dinheiro", "Cartão de crédito", "Cartão de débito"]).concat(["Mais de uma forma", "Vai decidir no caixa"]);
-    formas.forEach(function (f, i) { gF.appendChild(opcao("radio", "pagconta", f, f, "", i === formas.length - 1)); });
+
+    var gF = grupo("Como o cliente vai pagar?", "(toque na forma; pode usar mais de uma)");
+    var botoes = el("div", "formas");
+    FORMAS.forEach(function (f) {
+      var b = el("button", "forma", f.icone + " " + (f.curto || f.nome)); b.type = "button";
+      b.onclick = function () {
+        var falta = Math.max(0, (centavos(total()) - centavos(pago())) / 100);
+        var v = pessoas > 1 ? Math.min(falta, Math.round(total() / pessoas * 100) / 100) : falta;
+        pags.push({ forma: f, valor: v, recebido: 0 }); desenharPags(); pintar();
+      };
+      botoes.appendChild(b);
+    });
+    gF.appendChild(botoes);
+    var listaPags = el("div"); gF.appendChild(listaPags);
     folhaCorpo.appendChild(gF);
+
+    var desenharPags = function () {
+      listaPags.innerHTML = "";
+      pags.forEach(function (p, i) {
+        var box = el("div", "pag"), topo = el("div", "pag__topo");
+        topo.appendChild(el("b", null, p.forma.icone + " " + p.forma.nome));
+        var x = el("button", "x", "Tirar"); x.type = "button";
+        x.onclick = function () { pags.splice(i, 1); desenharPags(); pintar(); };
+        topo.appendChild(x); box.appendChild(topo);
+        var lin = el("label", "pag__linha"); lin.appendChild(el("span", null, "Valor R$"));
+        var inp = el("input", "campo pag__valor"); inp.inputMode = "decimal"; inp.value = paraCampo(p.valor);
+        inp.oninput = function () { p.valor = lerValor(inp.value); pintar(); };
+        lin.appendChild(inp); box.appendChild(lin);
+        var atalhos = el("div", "pag__atalhos");
+        var atalho = function (txt, fn) { var b = el("button", "recado", txt); b.type = "button"; b.onclick = function () { fn(); inp.value = paraCampo(p.valor); pintar(); }; atalhos.appendChild(b); };
+        atalho("O que falta", function () { var outros = pago() - p.valor; p.valor = Math.max(0, (centavos(total()) - centavos(outros)) / 100); });
+        if (pessoas > 1) atalho("1 pessoa (" + reais(total() / pessoas) + ")", function () { p.valor = Math.round(total() / pessoas * 100) / 100; });
+        box.appendChild(atalhos);
+        if (p.forma.nome === "Dinheiro") {
+          var lr = el("label", "pag__linha"); lr.appendChild(el("span", null, "Recebeu R$"));
+          var rec = el("input", "campo pag__valor"); rec.inputMode = "decimal"; rec.placeholder = "para calcular o troco"; rec.value = paraCampo(p.recebido);
+          var troco = el("p", "pag__troco");
+          var pintaTroco = function () {
+            var t = (centavos(p.recebido) - centavos(p.valor)) / 100;
+            troco.textContent = !p.recebido ? "" : t >= 0 ? "Troco: " + reais(t) : "Faltam " + reais(-t) + " no dinheiro recebido";
+            troco.classList.toggle("ruim", t < 0);
+          };
+          rec.oninput = function () { p.recebido = lerValor(rec.value); pintaTroco(); };
+          inp.addEventListener("input", pintaTroco);
+          lr.appendChild(rec); box.appendChild(lr); box.appendChild(troco); pintaTroco();
+          p.pintaTroco = pintaTroco;
+        }
+        if (p.forma.nome === "Pix") box.appendChild(el("p", "desc", "Confira o Pix caindo na conta antes de liberar a mesa."));
+        listaPags.appendChild(box);
+      });
+    };
+
+    /* calculadora simples */
+    var gC = grupo("🧮 Calculadora", "(ex.: 137/3 ou 50+20)"), calc = el("input", "campo"), res = el("p", "calc__res");
+    calc.inputMode = "text"; calc.placeholder = "Digite a conta";
+    calc.oninput = function () {
+      var t = calc.value.replace(/x/gi, "*").replace(/÷/g, "/").replace(/,/g, ".");
+      if (!t.trim()) { res.textContent = ""; return; }
+      if (!/^[\d+\-*/().\s]+$/.test(t)) { res.textContent = "Use só números e + − × ÷"; return; }
+      try { var r = Function("return (" + t + ")")(); res.textContent = isFinite(r) ? "= " + r.toLocaleString("pt-BR", { maximumFractionDigits: 2 }) : ""; } catch (e) { res.textContent = "…"; }
+    };
+    gC.append(calc, res); folhaCorpo.appendChild(gC);
+
     var gO = grupo("Observação", "(opcional)"), ob = el("input", "campo"); ob.maxLength = 120; ob.placeholder = "Ex.: levar a maquininha na mesa";
     gO.appendChild(ob); folhaCorpo.appendChild(gO);
-    var b = el("button", "btn btn--principal", "Mandar a conta para o caixa"); b.type = "button";
-    b.onclick = function () {
-      var pag = (folhaCorpo.querySelector('input[name="pagconta"]:checked') || {}).value || "";
-      var L = cabecalho("🧾 FECHAR CONTA", nm, m.cliente);
+
+    var enviar = el("button", "btn btn--principal"); enviar.type = "button";
+    var soConta = el("button", "btn btn--claro btn--pequeno", "Só mandar a conta (cliente ainda vai pagar)"); soConta.type = "button";
+    var erro = el("p", "erro"); erro.hidden = true;
+
+    var pintar = function () {
+      var t = total(), pg = pago(), falta = (centavos(t) - centavos(pg)) / 100;
+      resumo.innerHTML = "";
+      var linha = function (a, b, cls) { var p = el("div", "resumo-pag__linha " + (cls || "")); p.append(el("span", null, a), el("span", null, b)); resumo.appendChild(p); };
+      linha("Total da mesa", reais(t), "forte");
+      linha("Já lançado em pagamentos", reais(pg));
+      if (falta > 0) linha("Falta", reais(falta), "falta");
+      else if (falta < 0) linha("Passou do total", reais(-falta), "falta");
+      else linha("Conferido", "✓ fechou certinho", "ok");
+      cada.textContent = pessoas > 1 ? reais(t / pessoas) + " para cada (aproximado)" : "";
+      enviar.textContent = falta === 0 && pags.length ? "Mandar fechamento para o caixa" : "Mandar fechamento (" + (falta > 0 ? "falta " + reais(falta) : falta < 0 ? "passou " + reais(-falta) : "escolha a forma") + ")";
+      enviar.classList.toggle("btn--desligado", !(falta === 0 && pags.length));
+      erro.hidden = true;
+    };
+
+    var mensagem = function (comPagamento) {
+      var L = cabecalho(comPagamento ? "🧾 FECHAMENTO" : "🧾 CONTA PARA CONFERIR", nm, m.cliente);
       L.push(sep);
-      linhasMesa(m).forEach(function (l) {
-        L.push(l.qtd + "x " + l.nome + " · " + reais(l.unit * l.qtd));
-        l.detalhes.forEach(function (d) { L.push("  - " + d); });
-      });
+      linhasMesa(m).forEach(function (l) { L.push(l.qtd + "x " + l.nome + " · " + reais(l.unit * l.qtd)); l.detalhes.forEach(function (d) { L.push("  - " + d); }); });
       L.push(sep);
-      L.push("💰 " + forte("Total: " + reais(totalMesa(m))));
-      if (pessoas > 1) L.push("👥 " + forte("Dividir por " + pessoas + ": " + reais(totalMesa(m) / pessoas) + " cada"));
-      if (pag) L.push("💳 " + forte("Pagamento: " + pag));
+      L.push("💰 " + forte("Total: " + reais(total())));
+      if (pessoas > 1) L.push("👥 " + forte("Dividido por " + pessoas + ": " + reais(total() / pessoas) + " cada"));
+      if (comPagamento) {
+        L.push(sep); L.push("*💳 PAGAMENTOS*");
+        pags.forEach(function (p) {
+          var t = p.forma.icone + " " + forte(p.forma.nome + ": " + reais(p.valor));
+          if (p.forma.nome === "Dinheiro" && p.recebido) t += " (recebeu " + reais(p.recebido) + " · troco " + reais(Math.max(0, centavos(p.recebido) - centavos(p.valor)) / 100) + ")";
+          L.push(t);
+        });
+        L.push("✅ " + forte("Conferido: pago " + reais(pago()) + " · falta R$ 0,00"));
+      } else L.push("⏳ " + forte("Cliente ainda vai pagar"));
       if (limpo(ob.value)) L.push("📝 " + forte("Obs.: " + ob.value));
       L.push("_Somado pelo celular do atendente. Confira com os lançamentos do caixa._");
-      abrirWhats(L.join("\n"), function () { liberarMesa(nm, true); }, "✓ Enviei a conta");
+      return L.join("\n");
     };
+    enviar.onclick = function () {
+      var falta = (centavos(total()) - centavos(pago())) / 100;
+      var problema = !pags.length ? "Toque na forma de pagamento (Dinheiro, Pix, Débito ou Crédito)." :
+        falta > 0 ? "Ainda falta " + reais(falta) + ". Ajuste os valores ou toque em \"O que falta\"." :
+        falta < 0 ? "Os pagamentos passaram " + reais(-falta) + " do total. Ajuste os valores." :
+        pags.some(function (p) { return p.forma.nome === "Dinheiro" && p.recebido && p.recebido < p.valor; }) ? "O dinheiro recebido é menor que o valor em dinheiro." : "";
+      if (problema) { erro.textContent = problema; erro.hidden = false; erro.scrollIntoView({ block: "center" }); return; }
+      abrirWhats(mensagem(true), function () { liberarMesa(nm); }, "✓ Enviei o fechamento");
+    };
+    soConta.onclick = function () { abrirWhats(mensagem(false), function () { toast("Conta enviada · mesa continua aberta"); }, "✓ Enviei a conta"); };
+    folhaCorpo.appendChild(erro);
     var v = el("button", "btn btn--claro btn--pequeno", "Voltar"); v.type = "button"; v.onclick = function () { verConta(nm); };
-    folhaRodape.append(b, v);
+    folhaRodape.append(enviar, soConta, v);
+    pintar();
   };
   var liberarMesa = function (nm, perguntar) {
     abrirFolha("Liberar a " + nm + "?");
