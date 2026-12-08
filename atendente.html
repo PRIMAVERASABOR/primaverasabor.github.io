@@ -207,7 +207,8 @@ var ATD = {
   //   ""      = direto para o mesmo WhatsApp do site
   //   "5599999999999" = direto para outro número (ex.: celular do caixa)
   whatsappCaixa: "grupo",
-  mesas: 30,                  // quantas mesas aparecem na grade
+  mesas: 50,                  // quantas mesas aparecem na grade (01 a 50)
+  comandas: ["A", "B", "C", "D"], // comandas separadas na mesma mesa (01A, 01B...)
   // Em que ordem e com que título os itens aparecem na mensagem (cada setor vê logo o que é dele)
   setores: [
     { nome: "🍺 BAR", categorias: ["Drinks", "Cervejas", "Vinhos e doses", "Sucos e refrigerantes"] },
@@ -311,22 +312,41 @@ var ATD = {
   $("cliente").addEventListener("input", function () { rasc.cliente = this.value; salvar(); });
   $("btn-mesa").onclick = function () { escolherMesa(); };
 
-  var nomeMesa = function (t) { t = String(t || "").trim(); if (!t) return ""; return /^\d+$/.test(t) ? "Mesa " + (+t) : t.charAt(0).toUpperCase() + t.slice(1); };
+  var dois = function (n) { n = String(+n); return n.length < 2 ? "0" + n : n; };
+  var nomeMesa = function (t) {
+    t = String(t || "").trim(); if (!t) return "";
+    var x = t.replace(/^mesa\s*/i, "").match(/^(\d+)\s*([a-z])?$/i);
+    return x ? "Mesa " + dois(x[1]) + (x[2] ? x[2].toUpperCase() : "") : t.charAt(0).toUpperCase() + t.slice(1);
+  };
   var escolherMesa = function (depois) {
     abrirFolha("Qual a mesa?");
+    var letra = "";
+    var gC = grupo("Comanda", "(separe a conta de quem está na mesma mesa)"), chips = el("div", "recados");
+    [""].concat(ATD.comandas || []).forEach(function (l) {
+      var b = el("button", "recado" + (l === letra ? " ativo" : ""), l ? "Comanda " + l : "Única"); b.type = "button";
+      b.onclick = function () { letra = l; [].forEach.call(chips.children, function (c) { c.classList.remove("ativo"); }); b.classList.add("ativo"); pintarGrade(); };
+      chips.appendChild(b);
+    });
+    gC.appendChild(chips); folhaCorpo.appendChild(gC);
     var g = el("div", "grade");
-    for (var i = 1; i <= ATD.mesas; i++) (function (n) {
-      var nm = "Mesa " + n, m = mesas[nm];
-      var b = el("button", (m ? "aberta" : "") + (rasc.mesa === nm ? " atual" : ""), String(n)); b.type = "button";
-      b.appendChild(el("small", null, m ? reais(totalMesa(m)).replace(/\s/g, "") : ""));
-      b.onclick = function () { usarMesa(nm); fecharFolha(); if (depois) depois(); };
-      g.appendChild(b);
-    })(i);
+    var pintarGrade = function () {
+      g.innerHTML = "";
+      for (var i = 1; i <= ATD.mesas; i++) (function (n) {
+        var base = "Mesa " + dois(n), nm = base + letra;
+        var abertas = Object.keys(mesas).filter(function (k) { return k === base || (k.indexOf(base) === 0 && /^[A-Z]$/.test(k.slice(base.length))); });
+        var b = el("button", (abertas.length ? "aberta" : "") + (rasc.mesa === nm ? " atual" : ""), dois(n) + letra); b.type = "button";
+        var info = abertas.length === 1 && abertas[0] === base ? reais(totalMesa(mesas[base])).replace(/\s/g, "") : abertas.map(function (k) { return k.slice(base.length) || "•"; }).join(" ");
+        b.appendChild(el("small", null, info));
+        b.onclick = function () { usarMesa(nm); fecharFolha(); if (depois) depois(); };
+        g.appendChild(b);
+      })(i);
+    };
+    pintarGrade();
     folhaCorpo.appendChild(g);
     var bal = el("button", "btn btn--claro", "Balcão"); bal.type = "button";
     bal.onclick = function () { usarMesa("Balcão"); fecharFolha(); if (depois) depois(); };
     folhaCorpo.appendChild(bal);
-    var gO = grupo("Outro lugar", "(ex.: 31, Varanda 2, Área externa)");
+    var gO = grupo("Outro lugar", "(ex.: 51, 07C, Varanda 2)");
     var inp = el("input", "campo"); inp.type = "text"; inp.maxLength = 25; inp.placeholder = "Escreva aqui";
     gO.style.marginTop = "14px"; gO.appendChild(inp); folhaCorpo.appendChild(gO);
     var ok = el("button", "btn btn--verde", "Usar este lugar"); ok.type = "button";
@@ -400,7 +420,7 @@ var ATD = {
   var mensagemPedido = function () {
     var m = mesas[rasc.mesa], n = (m ? m.rodadas.length : 0) + 1;
     var L = cabecalho("🍽️ PEDIDO DO SALÃO", rasc.mesa, rasc.cliente);
-    L.push("🔢 " + n + "º pedido desta mesa");
+    L.push("🔢 " + n + "º pedido desta " + (/\d[A-Z]$/.test(rasc.mesa) ? "comanda" : "mesa"));
     L.push(sep);
     linhasItens(rasc.itens, L);
     L.push(sep);
@@ -470,7 +490,7 @@ var ATD = {
     abrirFolha("Minhas mesas abertas");
     var nomes = Object.keys(mesas);
     if (!nomes.length) folhaCorpo.appendChild(el("p", "vazio", "Nenhuma mesa aberta neste celular."));
-    nomes.sort(function (a, b) { return (parseInt(a.replace(/\D/g, ""), 10) || 999) - (parseInt(b.replace(/\D/g, ""), 10) || 999); }).forEach(function (nm) {
+    nomes.sort(function (a, b) { return a.localeCompare(b, "pt-BR", { numeric: true }); }).forEach(function (nm) {
       var m = mesas[nm], card = el("div", "mesa-card"), h = el("h4");
       h.append(el("span", null, "🍽️ " + nm + (m.cliente ? " · " + m.cliente : "")), el("span", null, reais(totalMesa(m))));
       card.appendChild(h);
