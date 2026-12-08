@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- Página interna dos atendentes: fora do Google e do sitemap -->
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#23473A">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Atendentes">
+  <title>Atendentes · Primavera Sabor</title>
+  <link rel="icon" href="arte-logo.webp">
+  <link rel="apple-touch-icon" href="arte-logo.webp">
+  <style>
+    :root { --verde: #23473A; --verde2: #2f5c4b; --mostarda: #E3A72F; --creme: #F7F2E6; --fundo: #F2F5F1; --texto: #1B2B24; --cinza: #6b7a72; --vermelho: #b3261e; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; }
+    body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--fundo); color: var(--texto); font-size: 16px; -webkit-tap-highlight-color: transparent; padding-bottom: 92px; }
+    body.travado { overflow: hidden; }
+    button { font: inherit; cursor: pointer; }
+    [hidden] { display: none !important; }
+
+    /* Topo */
+    .topo { position: sticky; top: 0; z-index: 20; background: var(--verde); color: #fff; padding: 10px 12px 10px; padding-top: max(10px, env(safe-area-inset-top)); box-shadow: 0 2px 8px rgba(0,0,0,.18); }
+    .topo__linha { display: flex; align-items: center; gap: 10px; }
+    .topo__logo { width: 38px; height: 38px; border-radius: 50%; background: #fff; object-fit: contain; flex: none; }
+    .topo__titulo { flex: 1; min-width: 0; line-height: 1.15; }
+    .topo__titulo b { display: block; font-size: 1.05em; }
+    .topo__titulo small { opacity: .85; font-size: .8em; }
+    .chip-topo { background: rgba(255,255,255,.14); color: #fff; border: 0; border-radius: 999px; padding: 8px 12px; font-size: .85em; white-space: nowrap; }
+    .mesa-btn { margin-top: 10px; width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--mostarda); color: var(--texto); border: 0; border-radius: 14px; padding: 12px 14px; font-weight: 800; font-size: 1.15em; }
+    .mesa-btn.vazia { background: #fff; color: var(--vermelho); box-shadow: inset 0 0 0 2px var(--mostarda); }
+    .mesa-btn small { font-weight: 600; font-size: .7em; opacity: .8; }
+    .cliente { margin-top: 8px; width: 100%; border: 0; border-radius: 12px; padding: 11px 12px; font: inherit; font-size: .95em; }
+
+    /* Busca e categorias */
+    .filtros { position: sticky; z-index: 15; background: var(--fundo); padding: 10px 12px 6px; }
+    .busca { width: 100%; border: 1.5px solid #cfd8d2; border-radius: 12px; padding: 11px 12px; font: inherit; background: #fff; }
+    .cats { display: flex; gap: 8px; overflow-x: auto; padding: 10px 0 4px; scrollbar-width: none; }
+    .cats::-webkit-scrollbar { display: none; }
+    .cat { flex: none; border: 1.5px solid var(--verde); background: #fff; color: var(--verde); border-radius: 999px; padding: 8px 13px; font-weight: 700; font-size: .88em; }
+    .cat.ativa { background: var(--verde); color: #fff; }
+
+    .aviso { margin: 8px 12px 0; padding: 10px 12px; border-radius: 12px; background: #fff4d6; font-size: .88em; }
+    .hoje { margin: 8px 12px 0; padding: 10px 12px; border-radius: 12px; background: #e7f0ea; font-size: .88em; line-height: 1.4; }
+
+    /* Lista de itens */
+    .lista { padding: 4px 12px 12px; }
+    .lista h3 { margin: 16px 2px 8px; color: var(--verde); font-size: 1em; text-transform: uppercase; letter-spacing: .04em; }
+    .item { display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 14px; padding: 10px 10px 10px 13px; margin-bottom: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+    .item__txt { flex: 1; min-width: 0; }
+    .item__nome { font-weight: 700; line-height: 1.2; }
+    .item__preco { color: var(--cinza); font-size: .85em; margin-top: 2px; }
+    .item.tem { box-shadow: inset 4px 0 0 var(--mostarda), 0 1px 3px rgba(0,0,0,.06); }
+    .btn-escolher { flex: none; border: 0; background: var(--verde); color: #fff; border-radius: 12px; padding: 11px 14px; font-weight: 700; font-size: .9em; }
+    .qtd { display: flex; align-items: center; gap: 4px; flex: none; }
+    .qtd button { width: 42px; height: 42px; border-radius: 12px; border: 0; background: var(--verde); color: #fff; font-size: 1.35em; font-weight: 700; line-height: 1; }
+    .qtd button:disabled { opacity: .3; }
+    .qtd button.menos { background: #e4ebe6; color: var(--verde); }
+    .qtd output { min-width: 26px; text-align: center; font-weight: 800; font-size: 1.05em; }
+    .vazio { text-align: center; color: var(--cinza); padding: 30px 10px; }
+
+    /* Barra de baixo */
+    .barra { position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; display: flex; gap: 8px; padding: 10px 12px; padding-bottom: max(10px, env(safe-area-inset-bottom)); background: #fff; box-shadow: 0 -2px 10px rgba(0,0,0,.12); }
+    .barra__mesas { flex: none; border: 1.5px solid var(--verde); background: #fff; color: var(--verde); border-radius: 14px; padding: 0 14px; font-weight: 700; }
+    .barra__pedido { flex: 1; border: 0; border-radius: 14px; background: var(--mostarda); color: var(--texto); padding: 13px 14px; font-weight: 800; display: flex; justify-content: space-between; gap: 8px; font-size: 1em; }
+    .barra__pedido:disabled { background: #e4e4e4; color: #888; }
+
+    /* Janela de baixo (folha) */
+    .folha { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.45); display: flex; align-items: flex-end; justify-content: center; }
+    .folha__caixa { background: var(--fundo); width: 100%; max-width: 560px; max-height: 92vh; border-radius: 20px 20px 0 0; display: flex; flex-direction: column; }
+    .folha__topo { display: flex; align-items: center; gap: 10px; padding: 14px 14px 10px; border-bottom: 1px solid #dfe6e1; }
+    .folha__topo h2 { flex: 1; margin: 0; font-size: 1.15em; color: var(--verde); }
+    .fechar { border: 0; background: #e4ebe6; width: 40px; height: 40px; border-radius: 50%; font-size: 1.2em; }
+    .folha__corpo { overflow-y: auto; padding: 12px 14px; flex: 1; -webkit-overflow-scrolling: touch; }
+    .folha__rodape { padding: 10px 14px; padding-bottom: max(12px, env(safe-area-inset-bottom)); border-top: 1px solid #dfe6e1; display: flex; flex-direction: column; gap: 8px; }
+
+    .grupo { border: 0; margin: 0 0 14px; padding: 0; }
+    .grupo legend { font-weight: 800; margin-bottom: 6px; padding: 0; color: var(--verde); }
+    .grupo__dica { font-weight: 500; color: var(--cinza); font-size: .85em; }
+    .opcao { display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 12px; padding: 11px 12px; margin-bottom: 6px; }
+    .opcao input { width: 22px; height: 22px; accent-color: var(--verde); flex: none; }
+    .opcao span { flex: 1; }
+    .opcao small { color: var(--cinza); }
+    .combo-linha { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #fff; border-radius: 12px; padding: 6px 8px 6px 12px; margin-bottom: 6px; }
+    .campo { width: 100%; border: 1.5px solid #cfd8d2; border-radius: 12px; padding: 11px 12px; font: inherit; background: #fff; }
+    textarea.campo { resize: vertical; }
+    .erro { color: var(--vermelho); font-weight: 700; margin: 6px 0; }
+    .desc { color: var(--cinza); margin: 0 0 12px; font-size: .92em; }
+
+    .btn { display: block; width: 100%; border: 0; border-radius: 14px; padding: 14px; font-weight: 800; font-size: 1em; text-align: center; text-decoration: none; }
+    .btn--principal { background: var(--mostarda); color: var(--texto); }
+    .btn--verde { background: var(--verde); color: #fff; }
+    .btn--claro { background: #e4ebe6; color: var(--verde); }
+    .btn--perigo { background: #fff; color: var(--vermelho); box-shadow: inset 0 0 0 1.5px var(--vermelho); }
+    .btn--pequeno { padding: 10px; font-size: .9em; }
+
+    /* Itens no pedido / conta */
+    .linha { background: #fff; border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
+    .linha__topo { display: flex; align-items: center; gap: 8px; }
+    .linha__nome { flex: 1; font-weight: 700; }
+    .linha__det { color: var(--cinza); font-size: .85em; margin-top: 3px; white-space: pre-line; }
+    .linha__valor { font-weight: 700; white-space: nowrap; }
+    .x { border: 0; background: none; color: var(--vermelho); font-weight: 700; padding: 6px; font-size: .85em; }
+    .total { display: flex; justify-content: space-between; font-weight: 800; font-size: 1.1em; padding: 8px 2px; }
+    .recados { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+    .recado { border: 1.5px solid var(--verde); background: #fff; color: var(--verde); border-radius: 999px; padding: 8px 12px; font-size: .88em; font-weight: 600; }
+    .recado.ativo { background: var(--verde); color: #fff; }
+
+    /* Mesas */
+    .grade { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 12px; }
+    .grade button { border: 0; background: #fff; border-radius: 12px; padding: 14px 0 10px; font-weight: 800; font-size: 1.15em; color: var(--verde); box-shadow: 0 1px 3px rgba(0,0,0,.08); line-height: 1.1; }
+    .grade button small { display: block; font-size: .55em; font-weight: 700; margin-top: 3px; min-height: 1.1em; }
+    .grade button.aberta { background: var(--mostarda); color: var(--texto); }
+    .grade button.atual { outline: 3px solid var(--verde); }
+    .mesa-card { background: #fff; border-radius: 14px; padding: 12px; margin-bottom: 10px; }
+    .mesa-card h4 { margin: 0 0 4px; font-size: 1.1em; display: flex; justify-content: space-between; gap: 8px; }
+    .mesa-card p { margin: 0 0 10px; color: var(--cinza); font-size: .88em; }
+    .acoes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+
+    .toast { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); background: var(--texto); color: #fff; padding: 10px 16px; border-radius: 999px; font-weight: 700; z-index: 60; font-size: .92em; pointer-events: none; max-width: 90vw; text-align: center; }
+
+    /* Entrada (nome + PIN) */
+    .entrada { position: fixed; inset: 0; z-index: 70; background: var(--verde); color: #fff; display: flex; align-items: center; justify-content: center; padding: 20px; }
+    .entrada__caixa { width: 100%; max-width: 380px; text-align: center; }
+    .entrada__caixa img { width: 96px; height: 96px; border-radius: 50%; background: #fff; object-fit: contain; }
+    .entrada__caixa h1 { margin: 12px 0 4px; font-size: 1.4em; }
+    .entrada__caixa p { opacity: .85; margin: 0 0 18px; }
+    .entrada__caixa .campo { margin-bottom: 10px; text-align: center; font-size: 1.05em; }
+    .entrada .erro { color: #ffd3cf; }
+  </style>
+</head>
+<body>
+  <header class="topo">
+    <div class="topo__linha">
+      <img class="topo__logo" src="arte-logo.webp" alt="">
+      <div class="topo__titulo"><b>Lançar pedido</b><small id="status">Carregando o cardápio…</small></div>
+      <button class="chip-topo" id="btn-atendente" type="button">👤</button>
+    </div>
+    <button class="mesa-btn vazia" id="btn-mesa" type="button"><span id="mesa-txt">Escolher a mesa</span><small id="mesa-info">obrigatório</small></button>
+    <input class="cliente" id="cliente" type="text" maxlength="40" placeholder="Nome do cliente (opcional)" autocomplete="off">
+  </header>
+
+  <div class="filtros" id="filtros">
+    <input class="busca" id="busca" type="search" placeholder="🔎 Buscar no cardápio (ex.: heineken, calabresa)" autocomplete="off">
+    <div class="cats" id="cats"></div>
+  </div>
+  <div class="aviso" id="aviso" hidden></div>
+  <div class="hoje" id="hoje" hidden></div>
+  <main class="lista" id="lista"><p class="vazio">Carregando o cardápio…</p></main>
+
+  <nav class="barra">
+    <button class="barra__mesas" id="btn-mesas" type="button">🍽️ Mesas</button>
+    <button class="barra__pedido" id="btn-pedido" type="button" disabled><span id="barra-qtd">Pedido vazio</span><span id="barra-valor"></span></button>
+  </nav>
+
+  <div class="folha" id="folha" hidden>
+    <div class="folha__caixa" role="dialog" aria-modal="true" aria-labelledby="folha-titulo">
+      <div class="folha__topo"><h2 id="folha-titulo"></h2><button class="fechar" id="folha-fechar" type="button" aria-label="Fechar">✕</button></div>
+      <div class="folha__corpo" id="folha-corpo"></div>
+      <div class="folha__rodape" id="folha-rodape"></div>
+    </div>
+  </div>
+
+  <div class="entrada" id="entrada" hidden>
+    <form class="entrada__caixa" id="entrada-form" autocomplete="off">
+      <img src="arte-logo.webp" alt="Primavera Sabor">
+      <h1>Ô primo(a)! Bom trabalho!</h1>
+      <p>Área dos atendentes. Entre uma vez e o celular lembra.</p>
+      <input class="campo" id="entrada-nome" type="text" maxlength="25" placeholder="Seu nome" required>
+      <input class="campo" id="entrada-pin" type="password" inputmode="numeric" maxlength="8" placeholder="Senha da equipe" required>
+      <p class="erro" id="entrada-erro" hidden></p>
+      <button class="btn btn--principal" type="submit">Entrar</button>
+    </form>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+
+<script>
+/* ==========================================================
+   PÁGINA DOS ATENDENTES (primaverasabor.com.br/atendente.html)
+   O cardápio, os preços, as pizzas e as bordas vêm SOZINHOS do index.html do site.
+   Aqui ficam só as regras do salão. Troque só o que está entre aspas.
+   ========================================================== */
+var ATD = {
+  senha: "1823",              // senha da equipe (simples, só para afastar curiosos)
+  // Para onde vão os pedidos:
+  //   "grupo" = o WhatsApp abre a lista de conversas e o atendente toca no GRUPO dos pedidos (o grupo fica no topo)
+  //   ""      = direto para o mesmo WhatsApp do site
+  //   "5599999999999" = direto para outro número (ex.: celular do caixa)
+  whatsappCaixa: "grupo",
+  mesas: 30,                  // quantas mesas aparecem na grade
+  // Em que ordem e com que título os itens aparecem na mensagem (cada setor vê logo o que é dele)
+  setores: [
+    { nome: "🍺 BAR", categorias: ["Drinks", "Cervejas", "Vinhos e doses", "Sucos e refrigerantes"] },
+    { nome: "🔥 CHURRASQUEIRA", categorias: ["Espetinhos"] },
+    { nome: "🍕 PIZZARIA", categorias: ["Pizzas", "Esfirras"] },
+    { nome: "🍳 COZINHA", categorias: ["Entradas", "Refeições"] }
+  ],
+  // Categorias que entram no botão "Repetir bebidas"
+  bebidas: ["Drinks", "Cervejas", "Vinhos e doses", "Sucos e refrigerantes"],
+  // Recados rápidos (um toque) para o pedido
+  recados: ["Bebidas primeiro", "Servir tudo junto", "Cliente com pressa", "Embalar para viagem"]
+};
+
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var c = null, menu = [], doDia = null, numero = "";
+  var NOMES_DIA = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+
+  /* ---------- utilidades ---------- */
+  var reais = function (v) { return Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }); };
+  var el = function (tag, classe, texto) { var e = document.createElement(tag); if (classe) e.className = classe; if (texto != null) e.textContent = texto; return e; };
+  var guardar = function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  var lembrar = function (k, p) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? p : v; } catch (e) { return p; } };
+  var semAcento = function (s) { return String(s || "").trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""); };
+  /* hora de Codó-MA (UTC-3), qualquer que seja o fuso do celular */
+  var agoraCodo = function () {
+    var d = new Date(Date.now() - 3 * 3600 * 1000);
+    return { dia: d.getUTCDay(), data: d.toISOString().slice(0, 10), hora: d.toISOString().slice(11, 16) };
+  };
+  var vibrar = function () { try { navigator.vibrate && navigator.vibrate(25); } catch (e) {} };
+  var toastT;
+  var toast = function (t) { var x = $("toast"); x.textContent = t; x.hidden = false; clearTimeout(toastT); toastT = setTimeout(function () { x.hidden = true; }, 1800); };
+  /* negrito do WhatsApp, igual ao pedido do site */
+  var limpo = function (t) { return String(t || "").replace(/[*~`]/g, "").replace(/_/g, " ").replace(/\s*\n+\s*/g, " / ").replace(/\s+/g, " ").replace(/\s+([,.;!?])/g, "$1").trim(); };
+  var forte = function (t) { t = limpo(t).toLocaleUpperCase("pt-BR"); return t ? "*" + t + "*" : ""; };
+
+  /* ---------- estado guardado no celular ---------- */
+  var atendente = lembrar("atd-nome", "");
+  var rasc = lembrar("atd-rascunho", null) || {};
+  rasc.mesa = rasc.mesa || ""; rasc.cliente = rasc.cliente || ""; rasc.itens = Array.isArray(rasc.itens) ? rasc.itens : []; rasc.obs = rasc.obs || ""; rasc.recados = rasc.recados || [];
+  var mesas = lembrar("atd-mesas", {}); /* { "Mesa 7": { cliente, abertaEm, rodadas: [{hora, itens, obs}], cancelados: [] } } */
+  var uso = lembrar("atd-uso", {});    /* quantas vezes cada item foi lançado (para "Mais pedidos") */
+  var salvar = function () { guardar("atd-rascunho", rasc); guardar("atd-mesas", mesas); guardar("atd-uso", uso); };
+
+  /* ---------- entrada com nome e senha ---------- */
+  var pedirEntrada = function () {
+    $("entrada").hidden = false; $("entrada-nome").value = atendente; $("entrada-pin").value = "";
+    setTimeout(function () { (atendente ? $("entrada-pin") : $("entrada-nome")).focus(); }, 50);
+  };
+  $("entrada-form").onsubmit = function (e) {
+    e.preventDefault();
+    var n = $("entrada-nome").value.trim(), p = $("entrada-pin").value.trim(), er = $("entrada-erro");
+    if (!n) { er.textContent = "Escreva seu nome."; er.hidden = false; return; }
+    if (p !== String(ATD.senha)) { er.textContent = "Senha errada. Peça ao gerente."; er.hidden = false; return; }
+    er.hidden = true; atendente = n; guardar("atd-nome", n); guardar("atd-ok", String(ATD.senha));
+    $("entrada").hidden = true; pintarTopo();
+  };
+  if (!atendente || lembrar("atd-ok", "") !== String(ATD.senha)) pedirEntrada();
+  $("btn-atendente").onclick = function () {
+    abrirFolha("Atendente");
+    folhaCorpo.appendChild(el("p", "desc", "Neste celular está entrando como " + (atendente || "—") + ". As mesas abertas continuam guardadas aqui."));
+    var b = el("button", "btn btn--verde", "Trocar de atendente"); b.type = "button";
+    b.onclick = function () { fecharFolha(); guardar("atd-ok", ""); atendente = ""; pedirEntrada(); };
+    folhaRodape.appendChild(b);
+  };
+
+  /* ---------- folha (janela de baixo) ---------- */
+  var folha = $("folha"), folhaTitulo = $("folha-titulo"), folhaCorpo = $("folha-corpo"), folhaRodape = $("folha-rodape");
+  var abrirFolha = function (t) { folhaTitulo.textContent = t; folhaCorpo.innerHTML = ""; folhaRodape.innerHTML = ""; folha.hidden = false; document.body.classList.add("travado"); folhaCorpo.scrollTop = 0; };
+  var fecharFolha = function () { folha.hidden = true; document.body.classList.remove("travado"); };
+  $("folha-fechar").onclick = fecharFolha;
+  folha.addEventListener("click", function (e) { if (e.target === folha) fecharFolha(); });
+
+  var grupo = function (titulo, dica) { var f = el("fieldset", "grupo"); var lg = el("legend", null, titulo + " "); if (dica) lg.appendChild(el("span", "grupo__dica", dica)); f.appendChild(lg); return f; };
+  var opcao = function (tipo, nome, valor, texto, extra, marcado) {
+    var l = el("label", "opcao"); var i = document.createElement("input");
+    i.type = tipo; i.name = nome; i.value = valor; i.checked = !!marcado;
+    l.appendChild(i); l.appendChild(el("span", null, texto)); if (extra) l.appendChild(el("small", null, extra));
+    return l;
+  };
+  var contador = function (inicial, aoMudar, minimo, maximo) {
+    var box = el("div", "qtd"), menos = el("button", "menos", "−"), mais = el("button", null, "+"), out = el("output", null, String(inicial));
+    menos.type = mais.type = "button"; menos.setAttribute("aria-label", "Diminuir"); mais.setAttribute("aria-label", "Aumentar");
+    var v = inicial;
+    var mudar = function (d) { v = Math.max(minimo, Math.min(maximo || 50, v + d)); out.textContent = v; aoMudar(v); };
+    menos.onclick = function () { mudar(-1); }; mais.onclick = function () { mudar(1); };
+    box.append(menos, out, mais); return box;
+  };
+
+  /* ---------- topo: mesa e cliente ---------- */
+  var pintarTopo = function () {
+    var b = $("btn-mesa");
+    b.classList.toggle("vazia", !rasc.mesa);
+    $("mesa-txt").textContent = rasc.mesa ? "🍽️ " + rasc.mesa : "Escolher a mesa";
+    var m = mesas[rasc.mesa];
+    $("mesa-info").textContent = rasc.mesa ? (m ? m.rodadas.length + (m.rodadas.length === 1 ? " pedido · " : " pedidos · ") + reais(totalMesa(m)) : "mesa nova · trocar") : "obrigatório";
+    $("cliente").value = rasc.cliente;
+    $("btn-atendente").textContent = "👤 " + (atendente || "Entrar");
+  };
+  $("cliente").addEventListener("input", function () { rasc.cliente = this.value; salvar(); });
+  $("btn-mesa").onclick = function () { escolherMesa(); };
+
+  var nomeMesa = function (t) { t = String(t || "").trim(); if (!t) return ""; return /^\d+$/.test(t) ? "Mesa " + (+t) : t.charAt(0).toUpperCase() + t.slice(1); };
+  var escolherMesa = function (depois) {
+    abrirFolha("Qual a mesa?");
+    var g = el("div", "grade");
+    for (var i = 1; i <= ATD.mesas; i++) (function (n) {
+      var nm = "Mesa " + n, m = mesas[nm];
+      var b = el("button", (m ? "aberta" : "") + (rasc.mesa === nm ? " atual" : ""), String(n)); b.type = "button";
+      b.appendChild(el("small", null, m ? reais(totalMesa(m)).replace(/\s/g, "") : ""));
+      b.onclick = function () { usarMesa(nm); fecharFolha(); if (depois) depois(); };
+      g.appendChild(b);
+    })(i);
+    folhaCorpo.appendChild(g);
+    var bal = el("button", "btn btn--claro", "Balcão"); bal.type = "button";
+    bal.onclick = function () { usarMesa("Balcão"); fecharFolha(); if (depois) depois(); };
+    folhaCorpo.appendChild(bal);
+    var gO = grupo("Outro lugar", "(ex.: 31, Varanda 2, Área externa)");
+    var inp = el("input", "campo"); inp.type = "text"; inp.maxLength = 25; inp.placeholder = "Escreva aqui";
+    gO.style.marginTop = "14px"; gO.appendChild(inp); folhaCorpo.appendChild(gO);
+    var ok = el("button", "btn btn--verde", "Usar este lugar"); ok.type = "button";
+    ok.onclick = function () { var n = nomeMesa(inp.value); if (!n) { inp.focus(); return; } usarMesa(n); fecharFolha(); if (depois) depois(); };
+    folhaRodape.appendChild(ok);
+  };
+  var usarMesa = function (nm) {
+    rasc.mesa = nm;
+    var m = mesas[nm];
+    if (m && m.cliente && !rasc.cliente) rasc.cliente = m.cliente;
+    salvar(); pintarTopo(); toast("🍽️ " + nm); vibrar();
+  };
+
+  /* ---------- contas das mesas ---------- */
+  var chave = function (i) { return i.nome + "|" + (i.detalhes || []).join("|") + "|" + (i.obs || ""); };
+  var linhasMesa = function (m) { /* junta itens iguais e desconta os cancelados */
+    var mapa = {}, ordem = [];
+    m.rodadas.forEach(function (r) { r.itens.forEach(function (i) {
+      var k = chave(i);
+      if (!mapa[k]) { mapa[k] = { nome: i.nome, unit: i.unit, detalhes: i.detalhes || [], obs: i.obs || "", cat: i.cat, qtd: 0, k: k }; ordem.push(k); }
+      mapa[k].qtd += i.qtd;
+    }); });
+    (m.cancelados || []).forEach(function (x) { if (mapa[x.k]) mapa[x.k].qtd -= x.qtd; });
+    return ordem.map(function (k) { return mapa[k]; }).filter(function (l) { return l.qtd > 0; });
+  };
+  var totalMesa = function (m) { return linhasMesa(m).reduce(function (s, l) { return s + l.unit * l.qtd; }, 0); };
+  var totalItens = function (lista) { return lista.reduce(function (s, i) { return s + i.unit * i.qtd; }, 0); };
+
+  /* ---------- WhatsApp ---------- */
+  var abrirWhats = function (texto, aoConfirmar, tituloOk) {
+    var emGrupo = ATD.whatsappCaixa === "grupo";
+    if (!numero && !emGrupo) { alertaSemNumero(); return; }
+    var link = "https://wa.me/" + (emGrupo ? "" : numero) + "?text=" + encodeURIComponent(texto);
+    window.open(link, "_blank") || (window.location.href = link);
+    abrirFolha("Mandou no WhatsApp?");
+    folhaCorpo.appendChild(el("p", "desc", emGrupo ? "O WhatsApp abriu com a mensagem pronta. Toque no GRUPO dos pedidos, depois em enviar. Volte aqui e confirme." : "O WhatsApp abriu com a mensagem pronta. Confira e toque em enviar. Depois volte aqui e confirme."));
+    var pre = el("div", "linha"); var d = el("div", "linha__det", texto.replace(/\*/g, "")); pre.appendChild(d); folhaCorpo.appendChild(pre);
+    var sim = el("button", "btn btn--principal", tituloOk || (emGrupo ? "✓ Enviei no grupo" : "✓ Enviei para o caixa")); sim.type = "button";
+    sim.onclick = function () { fecharFolha(); aoConfirmar(); };
+    var de = el("a", "btn btn--claro btn--pequeno", "Abrir o WhatsApp de novo"); de.href = link; de.target = "_blank"; de.rel = "noopener";
+    var nao = el("button", "btn btn--claro btn--pequeno", "Não enviei, voltar"); nao.type = "button"; nao.onclick = fecharFolha;
+    folhaRodape.append(sim, de, nao);
+  };
+  var alertaSemNumero = function () { abrirFolha("Sem número do caixa"); folhaCorpo.appendChild(el("p", "desc", "O número do WhatsApp do caixa não foi encontrado. Avise o gerente.")); };
+  var cabecalho = function (titulo, mesaNome, cliente) {
+    var L = ["*" + titulo + " · " + limpo(mesaNome).toLocaleUpperCase("pt-BR") + "*"];
+    if (limpo(cliente)) L.push("👤 " + forte("Cliente: " + cliente));
+    L.push("🧑‍🍳 Atendente: " + limpo(atendente) + " · " + agoraCodo().hora);
+    return L;
+  };
+  var sep = "------------------------------";
+  var setorDe = function (cat) {
+    for (var i = 0; i < ATD.setores.length; i++) if (ATD.setores[i].categorias.indexOf(cat) > -1) return i;
+    return ATD.setores.length;
+  };
+  var linhasItens = function (lista, L) { /* itens agrupados por setor */
+    var grupos = {};
+    lista.forEach(function (i) { var s = setorDe(i.cat); (grupos[s] = grupos[s] || []).push(i); });
+    Object.keys(grupos).sort(function (a, b) { return a - b; }).forEach(function (s, n) {
+      if (n) L.push("");
+      L.push("*" + ((ATD.setores[s] || {}).nome || "📦 OUTROS") + "*");
+      grupos[s].forEach(function (i) {
+        L.push(i.qtd + "x " + i.nome + " · " + reais(i.unit * i.qtd));
+        (i.detalhes || []).forEach(function (d) { L.push("  - " + d); });
+        if (limpo(i.obs)) L.push("  📝 " + forte("Obs.: " + i.obs));
+      });
+    });
+  };
+
+  /* ---------- enviar o pedido ---------- */
+  var mensagemPedido = function () {
+    var m = mesas[rasc.mesa], n = (m ? m.rodadas.length : 0) + 1;
+    var L = cabecalho("🍽️ PEDIDO DO SALÃO", rasc.mesa, rasc.cliente);
+    L.push("🔢 " + n + "º pedido desta mesa");
+    L.push(sep);
+    linhasItens(rasc.itens, L);
+    L.push(sep);
+    var rec = rasc.recados.concat(limpo(rasc.obs) ? [rasc.obs] : []);
+    if (rec.length) L.push("📝 " + forte("Obs. do pedido: " + rec.map(limpo).join(" · ")));
+    L.push("🧾 " + forte("Este pedido: " + reais(totalItens(rasc.itens))));
+    if (m) L.push("💰 Conta da mesa com este pedido: " + reais(totalMesa(m) + totalItens(rasc.itens)));
+    return L.join("\n");
+  };
+  var enviarPedido = function () {
+    if (!rasc.mesa) { escolherMesa(function () { abrirPedido(); }); toast("Escolha a mesa primeiro"); return; }
+    if (!rasc.itens.length) return;
+    abrirWhats(mensagemPedido(), function () {
+      var nm = rasc.mesa;
+      var m = mesas[nm] || (mesas[nm] = { cliente: "", abertaEm: agoraCodo().hora, rodadas: [], cancelados: [] });
+      if (limpo(rasc.cliente)) m.cliente = limpo(rasc.cliente);
+      m.rodadas.push({ hora: agoraCodo().hora, itens: rasc.itens, obs: rasc.recados.concat(limpo(rasc.obs) ? [limpo(rasc.obs)] : []).join(" · ") });
+      rasc.itens.forEach(function (i) { uso[i.base || i.nome] = (uso[i.base || i.nome] || 0) + i.qtd; });
+      rasc = { mesa: "", cliente: "", itens: [], obs: "", recados: [] }; /* próximo pedido: escolhe a mesa de novo (evita mesa errada) */
+      salvar(); pintarTopo(); pintarLista(); atualizarBarra();
+      toast("✓ " + nm + " lançada"); vibrar();
+    });
+  };
+
+  /* ---------- janela do pedido atual ---------- */
+  var abrirPedido = function () {
+    abrirFolha(rasc.mesa ? "Pedido · " + rasc.mesa : "Pedido (escolha a mesa)");
+    var desenhar = function () {
+      folhaCorpo.innerHTML = "";
+      if (!rasc.itens.length) { folhaCorpo.appendChild(el("p", "vazio", "Nenhum item ainda.")); }
+      rasc.itens.forEach(function (i, idx) {
+        var l = el("div", "linha"), t = el("div", "linha__topo");
+        t.appendChild(el("span", "linha__nome", i.nome));
+        t.appendChild(contador(i.qtd, function (v) { i.qtd = v; salvar(); atualizarBarra(); pintarLista(); tot.lastChild.textContent = reais(totalItens(rasc.itens)); }, 1));
+        var x = el("button", "x", "Tirar"); x.type = "button";
+        x.onclick = function () { rasc.itens.splice(idx, 1); salvar(); atualizarBarra(); pintarLista(); desenhar(); };
+        t.appendChild(x); l.appendChild(t);
+        var det = (i.detalhes || []).slice(); if (i.obs) det.push("📝 " + i.obs);
+        det.push(reais(i.unit) + " cada");
+        l.appendChild(el("div", "linha__det", det.join("\n")));
+        folhaCorpo.appendChild(l);
+      });
+      var tot = el("div", "total"); tot.append(el("span", null, "Total deste pedido"), el("span", null, reais(totalItens(rasc.itens))));
+      folhaCorpo.appendChild(tot);
+      var gR = grupo("Recados rápidos", "(toque para marcar)");
+      var rc = el("div", "recados");
+      ATD.recados.forEach(function (r) {
+        var b = el("button", "recado" + (rasc.recados.indexOf(r) > -1 ? " ativo" : ""), r); b.type = "button";
+        b.onclick = function () { var p = rasc.recados.indexOf(r); if (p > -1) rasc.recados.splice(p, 1); else rasc.recados.push(r); b.classList.toggle("ativo"); salvar(); };
+        rc.appendChild(b);
+      });
+      gR.appendChild(rc); folhaCorpo.appendChild(gR);
+      var gO = grupo("Observação do pedido", "(opcional)");
+      var ob = el("textarea", "campo"); ob.rows = 2; ob.maxLength = 200; ob.value = rasc.obs; ob.placeholder = "Ex.: cliente alérgico a camarão";
+      ob.oninput = function () { rasc.obs = ob.value; salvar(); };
+      gO.appendChild(ob); folhaCorpo.appendChild(gO);
+    };
+    desenhar();
+    var env = el("button", "btn btn--principal", rasc.mesa ? "Enviar para o caixa · " + rasc.mesa : "Escolher a mesa e enviar"); env.type = "button";
+    env.onclick = enviarPedido;
+    var mais = el("button", "btn btn--claro btn--pequeno", "+ Adicionar mais itens"); mais.type = "button"; mais.onclick = fecharFolha;
+    folhaRodape.append(env, mais);
+  };
+
+  /* ---------- mesas abertas ---------- */
+  var abrirMesas = function () {
+    abrirFolha("Minhas mesas abertas");
+    var nomes = Object.keys(mesas);
+    if (!nomes.length) folhaCorpo.appendChild(el("p", "vazio", "Nenhuma mesa aberta neste celular."));
+    nomes.sort(function (a, b) { return (parseInt(a.replace(/\D/g, ""), 10) || 999) - (parseInt(b.replace(/\D/g, ""), 10) || 999); }).forEach(function (nm) {
+      var m = mesas[nm], card = el("div", "mesa-card"), h = el("h4");
+      h.append(el("span", null, "🍽️ " + nm + (m.cliente ? " · " + m.cliente : "")), el("span", null, reais(totalMesa(m))));
+      card.appendChild(h);
+      card.appendChild(el("p", null, m.rodadas.length + (m.rodadas.length === 1 ? " pedido" : " pedidos") + " · aberta às " + m.abertaEm + " · último às " + (m.rodadas[m.rodadas.length - 1] || {}).hora));
+      var ac = el("div", "acoes");
+      var bt = function (txt, cls, fn) { var b = el("button", "btn btn--pequeno " + cls, txt); b.type = "button"; b.onclick = fn; ac.appendChild(b); };
+      bt("+ Lançar mais", "btn--verde", function () { usarMesa(nm); fecharFolha(); });
+      bt("🔁 Repetir bebidas", "btn--claro", function () { repetirBebidas(nm); });
+      bt("📋 Ver conta", "btn--claro", function () { verConta(nm); });
+      bt("🧾 Fechar conta", "btn--principal", function () { fecharConta(nm); });
+      card.appendChild(ac); folhaCorpo.appendChild(card);
+    });
+    folhaCorpo.appendChild(el("p", "desc", "Aqui aparece só o que foi lançado NESTE celular. O valor oficial da conta é o do caixa."));
+  };
+  $("btn-mesas").onclick = abrirMesas;
+
+  var repetirBebidas = function (nm) {
+    var m = mesas[nm], ult = null;
+    for (var r = m.rodadas.length - 1; r >= 0 && !ult; r--) {
+      var b = m.rodadas[r].itens.filter(function (i) { return ATD.bebidas.indexOf(i.cat) > -1; });
+      if (b.length) ult = b;
+    }
+    if (!ult) { toast("Essa mesa ainda não pediu bebida"); return; }
+    if (rasc.mesa && rasc.mesa !== nm && rasc.itens.length) { toast("Envie ou limpe o pedido da " + rasc.mesa + " antes"); return; }
+    usarMesa(nm);
+    ult.forEach(function (i) { rasc.itens.push(JSON.parse(JSON.stringify(i))); });
+    salvar(); atualizarBarra(); pintarLista(); abrirPedido();
+    toast("🔁 Bebidas repetidas · confira e envie");
+  };
+
+  var verConta = function (nm) {
+    var m = mesas[nm];
+    abrirFolha("Conta · " + nm);
+    var linhas = linhasMesa(m);
+    if (!linhas.length) folhaCorpo.appendChild(el("p", "vazio", "Nenhum item."));
+    linhas.forEach(function (l) {
+      var d = el("div", "linha"), t = el("div", "linha__topo");
+      t.append(el("span", "linha__nome", l.qtd + "x " + l.nome), el("span", "linha__valor", reais(l.unit * l.qtd)));
+      var x = el("button", "x", "Cancelar"); x.type = "button"; x.onclick = function () { cancelarItem(nm, l); };
+      t.appendChild(x); d.appendChild(t);
+      var det = l.detalhes.slice(); if (l.obs) det.push("📝 " + l.obs);
+      if (det.length) d.appendChild(el("div", "linha__det", det.join("\n")));
+      folhaCorpo.appendChild(d);
+    });
+    var tot = el("div", "total"); tot.append(el("span", null, "Total (neste celular)"), el("span", null, reais(totalMesa(m))));
+    folhaCorpo.appendChild(tot);
+    var gH = grupo("Pedidos enviados");
+    m.rodadas.forEach(function (r, i) { gH.appendChild(el("p", "desc", (i + 1) + "º às " + r.hora + " · " + reais(totalItens(r.itens)) + (r.obs ? " · " + r.obs : ""))); });
+    folhaCorpo.appendChild(gH);
+    var f = el("button", "btn btn--principal", "🧾 Fechar conta"); f.type = "button"; f.onclick = function () { fecharConta(nm); };
+    var v = el("button", "btn btn--claro btn--pequeno", "Voltar para as mesas"); v.type = "button"; v.onclick = abrirMesas;
+    folhaRodape.append(f, v);
+  };
+
+  var cancelarItem = function (nm, l) {
+    var m = mesas[nm], q = 1;
+    abrirFolha("Cancelar item · " + nm);
+    folhaCorpo.appendChild(el("p", "desc", l.nome + (l.detalhes.length ? " (" + l.detalhes.join("; ") + ")" : "")));
+    var gQ = grupo("Quantos cancelar?", "(de " + l.qtd + ")");
+    gQ.appendChild(contador(1, function (v) { q = v; }, 1, l.qtd)); folhaCorpo.appendChild(gQ);
+    var gM = grupo("Motivo", "(opcional)"), mot = el("input", "campo"); mot.maxLength = 80; mot.placeholder = "Ex.: lançado errado, cliente desistiu";
+    gM.appendChild(mot); folhaCorpo.appendChild(gM);
+    var b = el("button", "btn btn--perigo", "Avisar o caixa para cancelar"); b.type = "button";
+    b.onclick = function () {
+      var L = cabecalho("❌ CANCELAR ITEM", nm, m.cliente);
+      L.push(sep);
+      L.push(forte(q + "x " + l.nome) + " · " + reais(l.unit * q));
+      l.detalhes.forEach(function (d) { L.push("  - " + d); });
+      if (limpo(mot.value)) L.push("📝 " + forte("Motivo: " + mot.value));
+      L.push(sep);
+      L.push("💰 Conta da mesa sem este item: " + reais(totalMesa(m) - l.unit * q));
+      abrirWhats(L.join("\n"), function () {
+        m.cancelados = m.cancelados || []; m.cancelados.push({ k: l.k, qtd: q });
+        salvar(); pintarTopo(); verConta(nm); toast("Cancelamento avisado");
+      }, "✓ Enviei o cancelamento");
+    };
+    var v = el("button", "btn btn--claro btn--pequeno", "Voltar"); v.type = "button"; v.onclick = function () { verConta(nm); };
+    folhaRodape.append(b, v);
+  };
+
+  var fecharConta = function (nm) {
+    var m = mesas[nm], pessoas = 1;
+    abrirFolha("Fechar conta · " + nm);
+    var tot = el("div", "total"); tot.append(el("span", null, "Total (neste celular)"), el("span", null, reais(totalMesa(m))));
+    folhaCorpo.appendChild(tot);
+    var gP = grupo("Dividir por quantas pessoas?"), cada = el("p", "desc");
+    var pintarCada = function () { cada.textContent = pessoas > 1 ? reais(totalMesa(m) / pessoas) + " para cada (aproximado)" : "Sem divisão"; };
+    gP.appendChild(contador(1, function (v) { pessoas = v; pintarCada(); }, 1, 30)); gP.appendChild(cada); pintarCada();
+    folhaCorpo.appendChild(gP);
+    var gF = grupo("Como vai pagar?", "(opcional)");
+    var formas = ((c && c.pagamentos) || ["Pix", "Dinheiro", "Cartão de crédito", "Cartão de débito"]).concat(["Mais de uma forma", "Vai decidir no caixa"]);
+    formas.forEach(function (f, i) { gF.appendChild(opcao("radio", "pagconta", f, f, "", i === formas.length - 1)); });
+    folhaCorpo.appendChild(gF);
+    var gO = grupo("Observação", "(opcional)"), ob = el("input", "campo"); ob.maxLength = 120; ob.placeholder = "Ex.: levar a maquininha na mesa";
+    gO.appendChild(ob); folhaCorpo.appendChild(gO);
+    var b = el("button", "btn btn--principal", "Mandar a conta para o caixa"); b.type = "button";
+    b.onclick = function () {
+      var pag = (folhaCorpo.querySelector('input[name="pagconta"]:checked') || {}).value || "";
+      var L = cabecalho("🧾 FECHAR CONTA", nm, m.cliente);
+      L.push(sep);
+      linhasMesa(m).forEach(function (l) {
+        L.push(l.qtd + "x " + l.nome + " · " + reais(l.unit * l.qtd));
+        l.detalhes.forEach(function (d) { L.push("  - " + d); });
+      });
+      L.push(sep);
+      L.push("💰 " + forte("Total: " + reais(totalMesa(m))));
+      if (pessoas > 1) L.push("👥 " + forte("Dividir por " + pessoas + ": " + reais(totalMesa(m) / pessoas) + " cada"));
+      if (pag) L.push("💳 " + forte("Pagamento: " + pag));
+      if (limpo(ob.value)) L.push("📝 " + forte("Obs.: " + ob.value));
+      L.push("_Somado pelo celular do atendente. Confira com os lançamentos do caixa._");
+      abrirWhats(L.join("\n"), function () { liberarMesa(nm, true); }, "✓ Enviei a conta");
+    };
+    var v = el("button", "btn btn--claro btn--pequeno", "Voltar"); v.type = "button"; v.onclick = function () { verConta(nm); };
+    folhaRodape.append(b, v);
+  };
+  var liberarMesa = function (nm, perguntar) {
+    abrirFolha("Liberar a " + nm + "?");
+    folhaCorpo.appendChild(el("p", "desc", "Quando o cliente pagar e sair, libere a mesa. Ela some da lista deste celular e fica livre para o próximo cliente."));
+    var s = el("button", "btn btn--verde", "Cliente pagou · liberar a mesa"); s.type = "button";
+    s.onclick = function () { delete mesas[nm]; if (rasc.mesa === nm && !rasc.itens.length) { rasc.mesa = ""; rasc.cliente = ""; } salvar(); pintarTopo(); atualizarBarra(); fecharFolha(); toast("✓ " + nm + " liberada"); };
+    var n = el("button", "btn btn--claro btn--pequeno", "Ainda não, deixar aberta"); n.type = "button"; n.onclick = fecharFolha;
+    folhaRodape.append(s, n);
+  };
+
+  /* ---------- barra de baixo ---------- */
+  var atualizarBarra = function () {
+    var n = rasc.itens.reduce(function (s, i) { return s + i.qtd; }, 0);
+    $("btn-pedido").disabled = n === 0;
+    $("barra-qtd").textContent = n ? "Ver pedido (" + n + (n === 1 ? " item)" : " itens)") : "Pedido vazio";
+    $("barra-valor").textContent = n ? reais(totalItens(rasc.itens)) : "";
+    var q = Object.keys(mesas).length;
+    $("btn-mesas").textContent = "🍽️ Mesas" + (q ? " (" + q + ")" : "");
+  };
+  $("btn-pedido").onclick = abrirPedido;
+
+  /* ---------- adicionar itens ---------- */
+  var ehSimples = function (it) { return !it.pizza && !it.tamanhos && !it.opcoes && !it.extra && !it.combo && !it.pratoDoDia; };
+  var qtdNoPedido = function (it) { return rasc.itens.reduce(function (s, i) { return s + ((i.base || i.nome) === it.nome ? i.qtd : 0); }, 0); };
+  var somarSimples = function (it, cat, d) {
+    var achou = null;
+    rasc.itens.forEach(function (i) { if (i.nome === it.nome && !(i.detalhes || []).length && !i.obs) achou = i; });
+    if (d > 0) { if (achou) achou.qtd++; else rasc.itens.push({ nome: it.nome, base: it.nome, unit: it.preco, qtd: 1, detalhes: [], obs: "", cat: cat }); toast("+1 " + it.nome); vibrar(); }
+    else if (achou) { achou.qtd--; if (achou.qtd <= 0) rasc.itens.splice(rasc.itens.indexOf(achou), 1); }
+    salvar(); atualizarBarra();
+  };
+
+  var abrirProduto = function (it, cat) {
+    var ehPizza = !!it.pizza, cfgPizza = c.pizza || { tamanhos: [], bordas: [], massas: [] };
+    abrirFolha(ehPizza ? "Pizza" : it.nome);
+    var form = el("form"); form.onsubmit = function (e) { e.preventDefault(); };
+    folhaCorpo.appendChild(form);
+    if (it.descricao && !ehPizza) form.appendChild(el("p", "desc", it.descricao));
+    var qtd = 1, botao = el("button", "btn btn--principal"), erro = el("p", "erro"); botao.type = "button"; erro.hidden = true;
+    var ler = function (n) { return [].filter.call(form.querySelectorAll('input[name="' + n + '"]'), function (i) { return i.checked; }).map(function (i) { return i.value; }); };
+    var calcular, atualizar = function () { botao.textContent = "Pôr no pedido · " + reais(calcular().unit * qtd); };
+
+    if (ehPizza) {
+      var sabores = []; menu.forEach(function (ct) { (ct.itens || []).forEach(function (x) { if (x.pizza) sabores.push(x.nome); }); });
+      var tams = cfgPizza.tamanhos || [], gT = grupo("Tamanho");
+      tams.forEach(function (t, i) { gT.appendChild(opcao("radio", "tam", i, t.nome + " · " + t.fatias + " fatias", reais(t.preco), i === 2)); });
+      form.appendChild(gT);
+      var gS = grupo("Sabores", " "), dicaS = gS.querySelector(".grupo__dica");
+      sabores.forEach(function (s) { gS.appendChild(opcao("checkbox", "sabor", s, s, "", s === it.nome)); });
+      form.appendChild(gS);
+      var limite = function () { var t = tams[ler("tam")[0]]; return t ? t.sabores : 1; };
+      var ordem = it.nome && sabores.indexOf(it.nome) > -1 ? [it.nome] : [];
+      var ajustar = function () {
+        var lim = limite();
+        ordem = ordem.filter(function (s) { return ler("sabor").indexOf(s) > -1; });
+        while (ordem.length > lim) ordem.pop();
+        form.querySelectorAll('input[name="sabor"]').forEach(function (i) { i.checked = ordem.indexOf(i.value) > -1; });
+        dicaS.textContent = lim === 1 ? "(1 sabor)" : "(até " + lim + " sabores · " + ordem.length + " escolhido" + (ordem.length === 1 ? ")" : "s)");
+      };
+      gS.addEventListener("change", function (e) {
+        var i = e.target;
+        if (i.checked) {
+          if (limite() === 1) ordem = [i.value];
+          else if (ordem.length >= limite()) { i.checked = false; erro.textContent = "Esse tamanho aceita até " + limite() + " sabores."; erro.hidden = false; return; }
+          else ordem.push(i.value);
+        } else ordem = ordem.filter(function (s) { return s !== i.value; });
+        erro.hidden = true; ajustar(); atualizar();
+      });
+      gT.addEventListener("change", function () { erro.hidden = true; ajustar(); atualizar(); });
+      var gB = grupo("Borda recheada");
+      (cfgPizza.bordas || []).forEach(function (b, i) { gB.appendChild(opcao("radio", "borda", i, b.nome, b.preco ? "+ " + reais(b.preco) : "", i === 0)); });
+      form.appendChild(gB);
+      var gM = grupo("Tipo de borda");
+      (cfgPizza.massas || []).forEach(function (m, i) { gM.appendChild(opcao("radio", "massa", m, m, "", i === 0)); });
+      form.appendChild(gM);
+      var mostrarTipo = function () { var bb = (cfgPizza.bordas || [])[ler("borda")[0]]; gM.hidden = !(bb && bb.preco); };
+      mostrarTipo();
+      [gB, gM].forEach(function (g) { g.addEventListener("change", function () { mostrarTipo(); atualizar(); }); });
+      calcular = function () {
+        var t = tams[ler("tam")[0]] || tams[0], b = (cfgPizza.bordas || [])[ler("borda")[0]] || { nome: "", preco: 0 }, det = [];
+        if (ordem.length) det.push((ordem.length > 1 ? "Sabores: " : "Sabor: ") + ordem.join(" + "));
+        var m = ler("massa")[0];
+        if (b.preco) det.push("Borda: " + b.nome + (m ? " (" + m + ")" : ""));
+        return { nome: "Pizza " + t.nome + " (" + t.fatias + " fatias)", unit: t.preco + (b.preco || 0), detalhes: det, ok: ordem.length > 0, msg: "Escolha pelo menos 1 sabor." };
+      };
+      ajustar();
+    } else {
+      if (it.tamanhos) {
+        var gTam = grupo("Tamanho");
+        it.tamanhos.forEach(function (t, i) { gTam.appendChild(opcao("radio", "tam", i, t.nome, reais(t.preco), i === 0)); });
+        form.appendChild(gTam); gTam.addEventListener("change", function () { atualizar(); });
+      }
+      var opcoes = it.opcoes, acompDia = [];
+      if (!opcoes && it.pratoDoDia && doDia && doDia.arroz.length) { opcoes = { titulo: "Arroz", lista: doDia.arroz }; acompDia = doDia.acompanhamentos; }
+      else if (it.pratoDoDia && !doDia) form.appendChild(el("p", "desc", "O cardápio do dia não carregou. Escreva o arroz e os acompanhamentos na observação."));
+      if (opcoes) {
+        var gOp = grupo(opcoes.titulo || "Escolha", opcoes === it.opcoes ? undefined : "(escolha 1)");
+        opcoes.lista.forEach(function (o, i) { gOp.appendChild(opcao("radio", "op", o, o, "", i === 0)); });
+        form.appendChild(gOp);
+      }
+      var ex = it.extra;
+      if (ex) {
+        var gEx = grupo(ex.titulo || "Adicional");
+        ex.lista.forEach(function (o, i) { gEx.appendChild(opcao("radio", "extra", i, o.nome, o.preco ? "+ " + reais(o.preco) : "", i === 0)); });
+        form.appendChild(gEx); gEx.addEventListener("change", function () { atualizar(); });
+      }
+      var cb = it.combo, qtdS = {}, linhasC = [], dicaC;
+      var somaC = function () { var t = 0; for (var k in qtdS) t += qtdS[k]; return t; };
+      var pintarC = function () {
+        var t = somaC();
+        linhasC.forEach(function (x) { x.out.textContent = qtdS[x.s.nome]; x.mais.disabled = t >= cb.total; x.menos.disabled = !qtdS[x.s.nome]; });
+        dicaC.textContent = "(escolha " + cb.total + " · " + t + " de " + cb.total + ")";
+      };
+      if (cb) {
+        var gC = grupo("Sabores", " "); dicaC = gC.querySelector(".grupo__dica");
+        cb.sabores.forEach(function (s) {
+          qtdS[s.nome] = 0;
+          var l = el("div", "combo-linha"), nm = el("span", null, s.nome);
+          if (s.extra) nm.appendChild(el("small", null, " + " + reais(s.extra)));
+          var box = el("div", "qtd"), menos = el("button", "menos", "−"), mais = el("button", null, "+"), out = el("output", null, "0");
+          menos.type = mais.type = "button";
+          menos.onclick = function () { if (qtdS[s.nome] > 0) { qtdS[s.nome]--; erro.hidden = true; pintarC(); atualizar(); } };
+          mais.onclick = function () { if (somaC() < cb.total) { qtdS[s.nome]++; erro.hidden = true; pintarC(); atualizar(); } };
+          box.append(menos, out, mais); l.append(nm, box); gC.appendChild(l);
+          linhasC.push({ s: s, out: out, mais: mais, menos: menos });
+        });
+        form.appendChild(gC); pintarC();
+      }
+      if (acompDia.length) {
+        var gAc = grupo("Acompanhamentos", "(já vêm todos · desmarque o que o cliente não quiser)");
+        acompDia.forEach(function (a) { gAc.appendChild(opcao("checkbox", "acomp", a, a, "", true)); });
+        form.appendChild(gAc);
+      }
+      calcular = function () {
+        var det = [], unit = it.preco, nome = it.nome;
+        if (it.tamanhos) { var t = it.tamanhos[ler("tam")[0]] || it.tamanhos[0]; unit = t.preco; nome += " (" + t.nome + ")"; }
+        if (opcoes) det.push((opcoes.titulo || "Escolha") + ": " + ler("op")[0]);
+        if (ex) { var eo = ex.lista[ler("extra")[0]] || ex.lista[0]; det.push((ex.titulo || "Adicional") + ": " + eo.nome); unit += eo.preco || 0; }
+        if (acompDia.length) {
+          var comAc = ler("acomp"), semAc = acompDia.filter(function (a) { return comAc.indexOf(a) === -1; });
+          det.push(!comAc.length ? "Sem acompanhamentos" : !semAc.length ? "Acompanhamentos: completo" : "Acompanhamentos: " + comAc.join(", "));
+          if (semAc.length && comAc.length) det.push("SEM: " + semAc.join(", "));
+        }
+        if (cb) {
+          var esc = [];
+          cb.sabores.forEach(function (s) { if (qtdS[s.nome]) { esc.push(qtdS[s.nome] + "x " + s.nome); unit += (s.extra || 0) * qtdS[s.nome]; } });
+          if (esc.length) det.push("Sabores: " + esc.join(", "));
+          var faltam = cb.total - somaC();
+          if (faltam > 0) return { nome: nome, unit: unit, detalhes: det, ok: false, msg: "Faltam " + faltam + (faltam === 1 ? " esfirra" : " esfirras") + " para fechar o combo de " + cb.total + "." };
+        }
+        return { nome: nome, unit: unit, detalhes: det, ok: true };
+      };
+    }
+    var gQ = grupo("Quantidade"); gQ.appendChild(contador(1, function (v) { qtd = v; atualizar(); }, 1)); form.appendChild(gQ);
+    var gO = grupo("Observação do item", "(opcional)"), obs = el("textarea", "campo");
+    obs.rows = 2; obs.maxLength = 200; obs.placeholder = ehPizza ? "Ex.: sem cebola, bem assada" : "Ex.: sem gelo, bem passado";
+    gO.appendChild(obs); form.appendChild(gO); form.appendChild(erro);
+    botao.onclick = function () {
+      var r = calcular();
+      if (!r.ok) { erro.textContent = r.msg; erro.hidden = false; erro.scrollIntoView({ block: "center" }); return; }
+      rasc.itens.push({ nome: r.nome, base: ehPizza ? "Pizza" : it.nome, unit: r.unit, qtd: qtd, detalhes: r.detalhes, obs: limpo(obs.value), cat: cat });
+      salvar(); atualizarBarra(); pintarLista(); fecharFolha(); toast("✓ " + r.nome); vibrar();
+    };
+    folhaRodape.appendChild(botao); atualizar();
+  };
+
+  /* ---------- lista do cardápio ---------- */
+  var catAtiva = lembrar("atd-cat", "");
+  var pedivel = function (it) { return it.pedir !== false && (typeof it.preco === "number" || it.tamanhos || it.pizza || it.combo); };
+  var precoTexto = function (it) {
+    if (it.tamanhos) return it.tamanhos.map(function (t) { return t.nome + " " + reais(t.preco); }).join(" · ");
+    if (it.pizza) return "P a Quadrada · escolha tamanho, sabores e borda";
+    return typeof it.preco === "number" ? reais(it.preco) : String(it.preco || "");
+  };
+  var linhaItem = function (it, cat) {
+    var row = el("div", "item"), txt = el("div", "item__txt");
+    txt.append(el("div", "item__nome", it.nome), el("div", "item__preco", precoTexto(it)));
+    row.appendChild(txt);
+    var n = qtdNoPedido(it);
+    if (n) row.classList.add("tem");
+    if (ehSimples(it)) {
+      var box = el("div", "qtd"), menos = el("button", "menos", "−"), out = el("output", null, String(n)), mais = el("button", null, "+");
+      menos.type = mais.type = "button"; menos.disabled = !n;
+      menos.setAttribute("aria-label", "Menos " + it.nome); mais.setAttribute("aria-label", "Mais " + it.nome);
+      var pint = function () { var q = qtdNoPedido(it); out.textContent = q; menos.disabled = !q; row.classList.toggle("tem", q > 0); };
+      mais.onclick = function () { somarSimples(it, cat, 1); pint(); };
+      menos.onclick = function () { somarSimples(it, cat, -1); pint(); };
+      box.append(menos, out, mais); row.appendChild(box);
+    } else {
+      var b = el("button", "btn-escolher", n ? "Escolher (" + n + ")" : "Escolher"); b.type = "button";
+      b.onclick = function () { abrirProduto(it, cat); };
+      txt.onclick = b.onclick;
+      row.appendChild(b);
+    }
+    return row;
+  };
+  var pintarCats = function () {
+    var box = $("cats"); box.innerHTML = "";
+    var lista = [];
+    if (Object.keys(uso).length) lista.push("⭐ Mais pedidos");
+    lista.push("🍕 Montar pizza");
+    menu.forEach(function (ct) { if ((ct.itens || []).some(pedivel)) lista.push(ct.categoria); });
+    if (!catAtiva || lista.indexOf(catAtiva) === -1) catAtiva = lista[0];
+    lista.forEach(function (nm) {
+      var b = el("button", "cat" + (nm === catAtiva ? " ativa" : ""), nm); b.type = "button";
+      b.onclick = function () {
+        if (nm === "🍕 Montar pizza") { abrirProduto({ pizza: true, nome: "" }, "Pizzas"); return; }
+        catAtiva = nm; guardar("atd-cat", nm); $("busca").value = ""; pintarCats(); pintarLista(); window.scrollTo(0, 0);
+      };
+      box.appendChild(b);
+    });
+  };
+  var pintarLista = function () {
+    if (!c) return;
+    var area = $("lista"), q = semAcento($("busca").value);
+    area.innerHTML = "";
+    var achados = 0;
+    if (q) {
+      menu.forEach(function (ct) {
+        var its = (ct.itens || []).filter(function (it) { return pedivel(it) && (semAcento(it.nome + " " + (it.descricao || "") + " " + ct.categoria).indexOf(q) > -1); });
+        if (!its.length) return;
+        area.appendChild(el("h3", null, ct.categoria));
+        its.forEach(function (it) { area.appendChild(linhaItem(it, ct.categoria)); achados++; });
+      });
+      if (!achados) area.appendChild(el("p", "vazio", "Nada encontrado para \"" + $("busca").value + "\"."));
+      return;
+    }
+    if (catAtiva === "⭐ Mais pedidos") {
+      var todos = [];
+      menu.forEach(function (ct) { (ct.itens || []).forEach(function (it) { if (pedivel(it) && uso[it.nome]) todos.push({ it: it, cat: ct.categoria, n: uso[it.nome] }); }); });
+      todos.sort(function (a, b) { return b.n - a.n; }).slice(0, 15).forEach(function (x) { area.appendChild(linhaItem(x.it, x.cat)); });
+      if (uso.Pizza) { var pz = el("button", "btn btn--verde", "🍕 Montar pizza"); pz.type = "button"; pz.onclick = function () { abrirProduto({ pizza: true, nome: "" }, "Pizzas"); }; area.appendChild(pz); }
+      area.appendChild(el("p", "desc", "Os itens que você mais lança neste celular aparecem aqui."));
+      return;
+    }
+    menu.forEach(function (ct) {
+      if (ct.categoria !== catAtiva) return;
+      if (/pizza/i.test(ct.categoria)) {
+        var pz = el("button", "btn btn--verde", "🍕 Montar pizza (tamanho, sabores e borda)"); pz.type = "button"; pz.style.marginBottom = "10px";
+        pz.onclick = function () { abrirProduto({ pizza: true, nome: "" }, "Pizzas"); };
+        area.appendChild(pz);
+      }
+      (ct.itens || []).filter(pedivel).forEach(function (it) { area.appendChild(linhaItem(it, ct.categoria)); });
+    });
+    $("hoje").hidden = !(doDia && /espetinho/i.test(catAtiva));
+  };
+  $("busca").addEventListener("input", pintarLista);
+
+  /* altura do topo fixo (para a busca grudar logo abaixo) */
+  var ajustarTopo = function () { $("filtros").style.top = $("btn-mesa").closest(".topo").offsetHeight + "px"; };
+  window.addEventListener("resize", ajustarTopo);
+
+  /* ---------- cardápio do dia dos espetinhos (mesma planilha do site) ---------- */
+  var csvLinha = function (linha) {
+    var cols = [], atual = "", aspas = false;
+    for (var k = 0; k < linha.length; k++) {
+      var ch = linha[k];
+      if (ch === '"') { if (aspas && linha[k + 1] === '"') { atual += '"'; k++; } else aspas = !aspas; }
+      else if (ch === "," && !aspas) { cols.push(atual); atual = ""; }
+      else atual += ch;
+    }
+    cols.push(atual); return cols;
+  };
+  var lerSemana = function (txt) {
+    var ls = txt.split(/\r?\n/).map(csvLinha), mapa = {}, sem = {}, dias = { segunda: 1, terca: 2, quarta: 3, quinta: 4, sexta: 5, sabado: 6 };
+    (ls[0] || []).forEach(function (h, i) { var n = semAcento(h); for (var k in dias) if (n.indexOf(k) === 0) mapa[i] = dias[k]; });
+    ls.slice(1).forEach(function (cols) {
+      var t = semAcento(cols[0]);
+      var ch = t.indexOf("arroz") === 0 ? "arroz" : t.indexOf("acomp") === 0 ? "acompanhamentos" : t.indexOf("especia") === 0 ? "especiais" : "";
+      if (!ch) return;
+      Object.keys(mapa).forEach(function (i) {
+        var item = (cols[i] || "").replace(/\*/g, "").trim(); if (!item) return;
+        var d = mapa[i]; sem[d] = sem[d] || { arroz: [], acompanhamentos: [], especiais: [] }; sem[d][ch].push(item);
+      });
+    });
+    return sem;
+  };
+  var lerExcecao = function (txt) {
+    var d = { data: "", arroz: [], acompanhamentos: [], especiais: [], promo: [] };
+    txt.split(/\r?\n/).forEach(function (linha) {
+      var cols = csvLinha(linha), tipo = semAcento(cols[0]), item = (cols[1] || "").replace(/\*/g, "").trim();
+      if (!item || /^(tipo|item)$/i.test(item)) return;
+      if (tipo.indexOf("data") === 0) { if (/\d/.test(item) && !d.data) d.data = item; }
+      else if (tipo.indexOf("arroz") === 0) d.arroz.push(item);
+      else if (tipo.indexOf("acomp") === 0) d.acompanhamentos.push(item);
+      else if (tipo.indexOf("especia") === 0) d.especiais.push(item);
+      else if (tipo.indexOf("promo") === 0) d.promo.push(item);
+    });
+    if (!d.data) return null;
+    var hoje = agoraCodo().data, p = String(d.data).trim().split(" ")[0].split(/[\/\-.]/);
+    if (p.length !== 3) return null;
+    var dois = function (x) { x = String(+x); return x.length < 2 ? "0" + x : x; }, ano = function (x) { return x.length === 2 ? "20" + x : x; };
+    var ops = p[0].length === 4 ? [ano(p[0]) + "-" + dois(p[1]) + "-" + dois(p[2])] : [ano(p[2]) + "-" + dois(p[1]) + "-" + dois(p[0]), ano(p[2]) + "-" + dois(p[0]) + "-" + dois(p[1])];
+    return ops.indexOf(hoje) > -1 ? d : null;
+  };
+  var carregarDoDia = function () {
+    var dd = c.cardapioDoDia; if (!dd) return;
+    var baixar = function (u) { return fetch(u + (u.indexOf("?") > -1 ? "&" : "?") + "t=" + Date.now(), { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); }); };
+    dd.semana = dd.semana || {};
+    var pS = dd.planilhaSemana ? baixar(dd.planilhaSemana).then(function (t) { var s = lerSemana(t); Object.keys(s).forEach(function (k) { if (s[k].arroz.length || s[k].acompanhamentos.length) dd.semana[k] = s[k]; }); }, function () {}) : Promise.resolve();
+    var pE = dd.planilha ? baixar(dd.planilha).then(lerExcecao, function () { return null; }) : Promise.resolve(null);
+    Promise.all([pS, pE]).then(function (r) {
+      var exc = r[1], f = dd.semana[agoraCodo().dia] || {};
+      var d = { arroz: (f.arroz || []).slice(), acompanhamentos: (f.acompanhamentos || []).slice(), especiais: (f.especiais || []).slice(), promo: [] };
+      if (exc) ["arroz", "acompanhamentos", "especiais", "promo"].forEach(function (k) { if ((exc[k] || []).length) d[k] = exc[k]; });
+      d.arroz = d.arroz.map(function (a) { return /^(arroz|bai[aã]o)/i.test(a) ? a : "Arroz " + a; });
+      doDia = (d.arroz.length || d.acompanhamentos.length) ? d : null;
+      if (doDia) {
+        var h = $("hoje"); h.innerHTML = "";
+        h.appendChild(el("b", null, "Hoje (" + NOMES_DIA[agoraCodo().dia] + "): "));
+        h.appendChild(document.createTextNode("Arroz: " + doDia.arroz.join(", ") + ". Acompanhamentos: " + doDia.acompanhamentos.join(", ") + "." + (d.promo.length ? " 🔥 " + d.promo.join(" · ") : "")));
+      }
+      pintarLista();
+    });
+  };
+
+  /* ---------- carrega o cardápio do index.html do site ---------- */
+  var usarConfig = function (codigo, deCache) {
+    var antes = window.CONFIG; window.CONFIG = null;
+    try { new Function(codigo)(); } catch (e) { window.CONFIG = antes; return false; }
+    if (!window.CONFIG || !Array.isArray(window.CONFIG.menu)) { window.CONFIG = antes; return false; }
+    c = window.CONFIG; menu = c.menu;
+    menu.forEach(function (ct) { if (/espetinho/i.test(ct.categoria || "")) (ct.itens || []).forEach(function (x) { if (!/especial/i.test(x.nome)) x.pratoDoDia = true; }); });
+    numero = String(ATD.whatsappCaixa || c.whatsapp || "").replace(/\D/g, "");
+    $("status").textContent = (deCache ? "⚠️ Sem internet: cardápio salvo" : "Cardápio e preços do site");
+    pintarCats(); pintarLista(); atualizarBarra(); pintarTopo(); ajustarTopo(); carregarDoDia();
+    return true;
+  };
+  var extrair = function (html) {
+    var m = html.match(/window\.CONFIG\s*=\s*\{[\s\S]*?\n\};/);
+    return m ? m[0] : null;
+  };
+  pintarTopo(); atualizarBarra(); ajustarTopo();
+  fetch("index.html?atd=" + Date.now(), { cache: "no-store" })
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
+    .then(function (html) {
+      var cod = extrair(html);
+      if (cod && usarConfig(cod, false)) { try { localStorage.setItem("atd-config", cod); } catch (e) {} }
+      else throw new Error("config");
+    })
+    .catch(function () {
+      var cod = null; try { cod = localStorage.getItem("atd-config"); } catch (e) {}
+      if (cod && usarConfig(cod, true)) return;
+      $("lista").innerHTML = "";
+      $("lista").appendChild(el("p", "vazio", "Não consegui abrir o cardápio. Confira a internet e recarregue a página."));
+      $("status").textContent = "⚠️ Cardápio não carregou";
+    });
+})();
+</script>
+</body>
+</html>
