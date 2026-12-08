@@ -552,6 +552,24 @@ textarea.campo { min-height: 4.5rem; resize: vertical; }
 .resumo p + p { margin-top: .25rem; }
 .resumo .total { font-weight: 700; font-size: 1.125rem; color: var(--cor-principal); }
 
+.troco { margin-top: .25rem; padding: .875rem; border-radius: .75rem; background: var(--cor-fundo); }
+.troco__dica { margin: 0 0 .5rem; font-size: .9rem; }
+.troco__notas { display: flex; flex-wrap: wrap; gap: .5rem; }
+.troco__nota {
+  min-height: 2.75rem; min-width: 4.25rem; padding: 0 .75rem; border: 1.5px solid var(--cor-principal); border-radius: .5rem;
+  background: #fff; color: var(--cor-principal); font: 700 .95rem/1 var(--fonte-texto); cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.troco__nota:active { background: var(--cor-principal); color: #fff; }
+.troco__linha { display: flex; gap: .5rem; margin-top: .75rem; }
+.troco__linha .campo { flex: 1; min-width: 0; }
+.troco__limpar {
+  flex: none; padding: 0 1rem; border: 1.5px solid color-mix(in srgb, var(--cor-texto) 25%, transparent); border-radius: .75rem;
+  background: #fff; color: var(--cor-texto); font: 600 .95rem/1 var(--fonte-texto); cursor: pointer;
+}
+.troco__cedulas { margin: .5rem 0 0; font-size: .875rem; color: color-mix(in srgb, var(--cor-texto) 75%, transparent); }
+.troco__info { margin: .625rem 0 0; font-weight: 600; }
+.troco__info strong { font-size: 1.25rem; color: var(--cor-principal); }
+.troco__info.falta, .troco__info.falta strong { color: #B3261E; }
 .erro { margin: .75rem 0 0; color: #B3261E; font-weight: 600; font-size: .95rem; }
 .aviso-ok { text-align: center; padding: 1.5rem 0 .5rem; }
 .aviso-ok p { margin: .5rem 0 0; }
@@ -1759,10 +1777,44 @@ window.CONFIG = {
     var gPag = grupo("Forma de pagamento");
     (c.pagamentos || []).forEach(function (p) { gPag.appendChild(opcao("radio", "pag", p, p, "", cliente.pag === p)); });
     corpo.appendChild(gPag);
-    var gTroco = grupo("Troco para quanto?", "(deixe vazio se não precisar)");
+    /* Troco: cliente toca nas cédulas (somam) ou digita o valor; o troco é calculado na hora */
+    var gTroco = grupo("Precisa de troco?");
+    gTroco.appendChild(opcao("radio", "troco", "nao", "Não, vou pagar o valor certinho", "", false));
+    gTroco.appendChild(opcao("radio", "troco", "sim", "Sim, preciso de troco", "", false));
+    var trocoBox = el("div", "troco"); trocoBox.hidden = true;
+    trocoBox.appendChild(el("p", "troco__dica", "Toque nas cédulas que você vai usar (pode tocar mais de uma vez) ou digite o valor:"));
+    var notasBox = el("div", "troco__notas");
+    var cedulas = [];
     var troco = el("input", "campo"); troco.inputMode = "decimal"; troco.placeholder = "Ex.: 100";
-    gTroco.appendChild(troco);
+    troco.setAttribute("aria-label", "Valor que você vai pagar em dinheiro");
+    var lerTroco = function () {
+      var t = troco.value.replace(/[^\d,.]/g, "");
+      if (t.indexOf(",") >= 0) t = t.replace(/\./g, "").replace(",", ".");
+      else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, "");
+      var v = parseFloat(t);
+      return v > 0 ? Math.round(v * 100) / 100 : 0;
+    };
+    var cedulasTxt = el("p", "troco__cedulas"); cedulasTxt.hidden = true;
+    var trocoInfo = el("p", "troco__info"); trocoInfo.setAttribute("aria-live", "polite");
+    [2, 5, 10, 20, 50, 100, 200].forEach(function (n) {
+      var b = el("button", "troco__nota", "R$ " + n); b.type = "button";
+      b.setAttribute("aria-label", "Somar cédula de " + n + " reais");
+      b.onclick = function () {
+        cedulas.push(n);
+        troco.value = String(cedulas.reduce(function (a, x) { return a + x; }, 0));
+        calcTroco();
+      };
+      notasBox.appendChild(b);
+    });
+    trocoBox.appendChild(notasBox);
+    var linhaTroco = el("div", "troco__linha");
+    var limparTroco = el("button", "troco__limpar", "Limpar"); limparTroco.type = "button";
+    limparTroco.onclick = function () { cedulas = []; troco.value = ""; calcTroco(); };
+    linhaTroco.append(troco, limparTroco);
+    trocoBox.append(linhaTroco, cedulasTxt, trocoInfo);
+    gTroco.appendChild(trocoBox);
     corpo.appendChild(gTroco);
+    troco.addEventListener("input", function () { cedulas = []; calcTroco(); });
     var boxPix = caixaPix();
     if ((c.pix || {}).chave) corpo.appendChild(boxPix);
 
@@ -1780,10 +1832,36 @@ window.CONFIG = {
       var b = (cfgEntrega.bairros || [])[bairro.value];
       return b ? b.taxa : 0;
     };
+    var totalAtual = function () { var tx = taxaAtual(); return totalItens() + (typeof tx === "number" ? tx : 0); };
+    var semTaxa = function () { return valor("tipo") === "entrega" && typeof taxaAtual() !== "number"; };
+    /* centavos inteiros para não errar na conta */
+    var contaTroco = function () { var v = lerTroco(); return { pago: v, total: totalAtual(), troco: (Math.round(v * 100) - Math.round(totalAtual() * 100)) / 100 }; };
+    var calcTroco = function () {
+      var k = contaTroco();
+      if (cedulas.length > 1) {
+        var cont = {};
+        cedulas.forEach(function (n) { cont[n] = (cont[n] || 0) + 1; });
+        cedulasTxt.textContent = "Você vai pagar com: " + Object.keys(cont).map(Number).sort(function (a, b) { return b - a; }).map(function (n) { return (cont[n] > 1 ? cont[n] + " x " : "") + "R$ " + n; }).join(" + ");
+        cedulasTxt.hidden = false;
+      } else cedulasTxt.hidden = true;
+      trocoInfo.className = "troco__info";
+      trocoInfo.textContent = "";
+      if (!k.pago) { trocoInfo.textContent = "Total do pedido: " + reais(k.total) + (semTaxa() ? " + entrega" : ""); return; }
+      if (k.troco < 0) {
+        trocoInfo.className = "troco__info falta";
+        trocoInfo.append("Faltam ", el("strong", null, reais(-k.troco)), " para chegar ao total de " + reais(k.total) + ".");
+        return;
+      }
+      if (k.troco === 0) { trocoInfo.textContent = "Valor certinho, não precisa de troco."; return; }
+      trocoInfo.append("Seu troco: ", el("strong", null, reais(k.troco)));
+      if (semTaxa()) trocoInfo.append(" (sem contar a taxa de entrega, que será combinada)");
+    };
     var resumir = function () {
       var entrega = valor("tipo") === "entrega";
       blocoEnd.hidden = !entrega;
       gTroco.hidden = valor("pag") !== "Dinheiro";
+      trocoBox.hidden = valor("troco") !== "sim";
+      calcTroco();
       var taxa = taxaAtual();
       boxPix.hidden = valor("pag") !== "Pix";
       boxPix.mostrar(typeof taxa === "number" ? totalItens() + taxa : 0);
@@ -1835,13 +1913,18 @@ window.CONFIG = {
       var pag = valor("pag");
       L.push("💳 " + forte("Pagamento: " + pag));
       if (pag === "Pix") L.push("📎 Vou enviar o comprovante do Pix");
-      if (pag === "Dinheiro") {
-        var t = parseFloat(troco.value.replace(/[^\d,.]/g, "").replace(",", "."));
-        L.push("💵 " + forte(t ? "Troco para: " + reais(t) : "Não precisa de troco"));
-      }
       L.push("🧾 Produtos: " + reais(totalItens()));
       if (entrega) L.push("🛵 " + forte("Taxa de entrega: " + (temTaxa ? reais(taxa) : "a combinar")));
       L.push("💰 " + forte("Valor total: " + reais(total) + (entrega && !temTaxa ? " + entrega" : "")));
+      if (pag === "Dinheiro") {
+        var k = contaTroco();
+        if (valor("troco") === "sim" && k.troco > 0) {
+          L.push("💵 " + forte("Troco para " + reais(k.pago) + " — Troco: " + reais(k.troco) + (entrega && !temTaxa ? " (sem a taxa de entrega)" : "")));
+          if (cedulasTxt.hidden === false) L.push("  - " + cedulasTxt.textContent.replace("Você vai pagar com: ", "Cédulas: "));
+        } else {
+          L.push("💵 " + forte("Não precisa de troco"));
+        }
+      }
       return L.join("\n");
     };
 
@@ -1854,6 +1937,9 @@ window.CONFIG = {
       else if (entrega && bairro.value === "") falta = "Escolha o bairro.";
       else if (entrega && !rua.value.trim()) falta = "Escreva a rua e o número.";
       else if (!valor("pag")) falta = "Escolha a forma de pagamento.";
+      else if (valor("pag") === "Dinheiro" && !valor("troco")) falta = "Diga se precisa de troco.";
+      else if (valor("pag") === "Dinheiro" && valor("troco") === "sim" && !lerTroco()) falta = "Toque nas cédulas ou digite quanto vai pagar em dinheiro.";
+      else if (valor("pag") === "Dinheiro" && valor("troco") === "sim" && contaTroco().troco < 0) falta = "O dinheiro (" + reais(lerTroco()) + ") não cobre o total (" + reais(totalAtual()) + "). Toque em mais cédulas ou corrija o valor.";
       if (falta) { erro.textContent = falta; erro.hidden = false; erro.scrollIntoView({ block: "center" }); return; }
       erro.hidden = true;
       cliente = { nome: nome.value.trim(), tipo: valor("tipo"), bairroNome: bairro.value !== "" ? cfgEntrega.bairros[bairro.value].nome : "", rua: rua.value.trim(), ref: ref.value.trim(), pino: pino, pag: valor("pag") };
