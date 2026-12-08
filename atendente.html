@@ -192,8 +192,8 @@
       <img src="arte-logo.webp" alt="Primavera Sabor">
       <h1>Ô primo(a)! Bom trabalho!</h1>
       <p>Área dos atendentes. Entre uma vez e o celular lembra.</p>
-      <input class="campo" id="entrada-nome" type="text" maxlength="25" placeholder="Seu nome" required>
-      <input class="campo" id="entrada-pin" type="password" inputmode="numeric" maxlength="8" placeholder="Senha da equipe" required>
+      <select class="campo" id="entrada-nome" required><option value="">Quem é você?</option></select>
+      <input class="campo" id="entrada-pin" type="password" inputmode="numeric" maxlength="8" placeholder="Sua senha" required>
       <p class="erro" id="entrada-erro" hidden></p>
       <button class="btn btn--principal" type="submit">Entrar</button>
     </form>
@@ -208,7 +208,11 @@
    Aqui ficam só as regras do salão. Troque só o que está entre aspas.
    ========================================================== */
 var ATD = {
-  senha: "1823",              // senha da equipe (simples, só para afastar curiosos)
+  // ATENDENTES CADASTRADOS (só o dono cadastra). A senha fica guardada embaralhada (código),
+  // nunca a senha de verdade. Para cadastrar, trocar ou tirar alguém, peça ao Claude.
+  atendentes: [
+    { nome: "Athos", codigo: "0915f559aa49d47d6529a0bf52be74b186458601299fcdc321a6eeb53e572cba" }
+  ],
   // Para onde vão os pedidos:
   //   "grupo" = o WhatsApp abre a lista de conversas e o atendente toca no GRUPO dos pedidos (o grupo fica no topo)
   //   ""      = direto para o mesmo WhatsApp do site
@@ -281,19 +285,33 @@ var ATD = {
   var salvar = function () { guardar("atd-falta", faltaLocal); guardar("atd-rascunho", rasc); guardar("atd-mesas", mesas); guardar("atd-uso", uso); };
 
   /* ---------- entrada com nome e senha ---------- */
+  /* login: cada atendente tem nome e senha próprios (cadastrados pelo dono em ATD.atendentes) */
+  var codigoDe = function (nome, senha) {
+    var dados = new TextEncoder().encode("primavera|" + nome + "|" + senha);
+    return crypto.subtle.digest("SHA-256", dados).then(function (buf) {
+      return Array.prototype.map.call(new Uint8Array(buf), function (x) { return ("0" + x.toString(16)).slice(-2); }).join("");
+    });
+  };
+  var cadastro = function (nome) { return (ATD.atendentes || []).filter(function (a) { return a.nome === nome; })[0]; };
+  (ATD.atendentes || []).forEach(function (a) { var o = document.createElement("option"); o.value = o.textContent = a.nome; $("entrada-nome").appendChild(o); });
   var pedirEntrada = function () {
-    $("entrada").hidden = false; $("entrada-nome").value = atendente; $("entrada-pin").value = "";
+    $("entrada").hidden = false; $("entrada-nome").value = cadastro(atendente) ? atendente : ""; $("entrada-pin").value = "";
     setTimeout(function () { (atendente ? $("entrada-pin") : $("entrada-nome")).focus(); }, 50);
   };
   $("entrada-form").onsubmit = function (e) {
     e.preventDefault();
-    var n = $("entrada-nome").value.trim(), p = $("entrada-pin").value.trim(), er = $("entrada-erro");
-    if (!n) { er.textContent = "Escreva seu nome."; er.hidden = false; return; }
-    if (p !== String(ATD.senha)) { er.textContent = "Senha errada. Peça ao gerente."; er.hidden = false; return; }
-    er.hidden = true; atendente = n; guardar("atd-nome", n); guardar("atd-ok", String(ATD.senha));
-    $("entrada").hidden = true; pintarTopo();
+    var n = $("entrada-nome").value, p = $("entrada-pin").value.trim(), er = $("entrada-erro"), cad = cadastro(n);
+    if (!cad) { er.textContent = "Escolha o seu nome."; er.hidden = false; return; }
+    if (!window.crypto || !crypto.subtle) { er.textContent = "Abra pelo endereço com https://"; er.hidden = false; return; }
+    codigoDe(n, p).then(function (cod) {
+      if (cod !== cad.codigo) { er.textContent = "Senha errada. Se esqueceu, fale com o Athos."; er.hidden = false; $("entrada-pin").value = ""; return; }
+      er.hidden = true; atendente = n; guardar("atd-nome", n); guardar("atd-ok", cod);
+      $("entrada").hidden = true; pintarTopo(); toast("Bom trabalho, " + n + "!");
+    });
   };
-  if (!atendente || lembrar("atd-ok", "") !== String(ATD.senha)) pedirEntrada();
+  /* se o dono tirar o atendente ou trocar a senha, o celular pede o login de novo */
+  var cadAtual = cadastro(atendente);
+  if (!cadAtual || lembrar("atd-ok", "") !== cadAtual.codigo) { atendente = ""; pedirEntrada(); }
   $("btn-atendente").onclick = function () {
     abrirFolha("Menu");
     var b1 = el("button", "btn btn--principal", "⚠️ Avisar que acabou um item"); b1.type = "button"; b1.onclick = avisarFalta;
