@@ -224,7 +224,7 @@ var ATD = {
   // ATENDENTES CADASTRADOS (só o dono cadastra). A senha fica guardada embaralhada (código),
   // nunca a senha de verdade. Para cadastrar, trocar ou tirar alguém, peça ao Claude.
   atendentes: [
-    { nome: "Athos", codigo: "0915f559aa49d47d6529a0bf52be74b186458601299fcdc321a6eeb53e572cba" },
+    { nome: "Athos", codigo: "0915f559aa49d47d6529a0bf52be74b186458601299fcdc321a6eeb53e572cba", gerente: true },
     { nome: "Kaio", codigo: "72e34d82ff23bbbf8ac5c04c3915c271bcbb9fd88b822d9eab151e680fb7654b" },
     { nome: "Laís", codigo: "48ffe481ee915102a8a41b83484a5c39abbc33c0056f9b89e875edde8c84a2b1" },
     { nome: "Deividy", codigo: "11ce68ac927020eb2ab4d7b44dc8507dc61024623bf1fcaa462ba70f44a4e753" },
@@ -250,7 +250,10 @@ var ATD = {
   // Recados rápidos (um toque) para o pedido
   recados: ["Bebidas primeiro", "Servir tudo junto", "Cliente com pressa", "Embalar para viagem"],
   // Mesa sem pedido há mais de X minutos fica em destaque (hora de oferecer mais uma rodada)
-  alertaMinutos: 30
+  alertaMinutos: 30,
+  // LIMPEZA GERAL: ao abrir, cada celular apaga sozinho os pedidos feitos ANTES desta data e hora (hora de Codó).
+  // Para uma nova limpeza, troque a data/hora E o "id".
+  limpeza: { ate: "2026-12-08 18:00", id: "testes-08-12" }
 };
 
 (function () {
@@ -300,6 +303,22 @@ var ATD = {
   };
   var ultimoMs = function (m) { var r = m.rodadas[m.rodadas.length - 1]; return r && r.ms; };
   var parada = function (m) { var u = ultimoMs(m); return u && (Date.now() - u) / 60000 >= (ATD.alertaMinutos || 30); };
+  /* limpeza geral pedida pelo dono (vale uma vez por celular) */
+  (function () {
+    var L = ATD.limpeza; if (!L || !L.ate || lembrar("atd-limpeza", "") === L.id) return;
+    var corte = Date.parse(L.ate.replace(" ", "T") + ":00-03:00"); if (isNaN(corte)) return;
+    Object.keys(mesas).forEach(function (k) {
+      var m = mesas[k];
+      m.rodadas = (m.rodadas || []).filter(function (r) { return r.ms && r.ms >= corte; });
+      m.cancelados = (m.cancelados || []).filter(function (x) { return x.ms && x.ms >= corte; });
+      if (!m.rodadas.length) delete mesas[k];
+      else if (!m.abertaMs || m.abertaMs < corte) { m.abertaMs = m.rodadas[0].ms; m.abertaEm = m.rodadas[0].hora; }
+    });
+    uso = {};
+    Object.keys(faltaLocal).forEach(function (k) { if (faltaLocal[k] < corte) delete faltaLocal[k]; });
+    guardar("atd-mesas", mesas); guardar("atd-uso", uso); guardar("atd-falta", faltaLocal); guardar("atd-limpeza", L.id);
+  })();
+  var ehGerente = function () { var a = (ATD.atendentes || []).filter(function (x) { return x.nome === atendente; })[0]; return !!(a && a.gerente); };
   var salvar = function () { guardar("atd-falta", faltaLocal); guardar("atd-rascunho", rasc); guardar("atd-mesas", mesas); guardar("atd-uso", uso); };
 
   /* ---------- entrada com nome e senha ---------- */
@@ -335,6 +354,7 @@ var ATD = {
     var b1 = el("button", "btn btn--principal", "⚠️ Avisar que acabou um item"); b1.type = "button"; b1.onclick = avisarFalta;
     var b0 = el("button", "btn btn--claro", "🧮 Calculadora"); b0.type = "button"; b0.style.marginTop = "8px"; b0.onclick = function () { abrirCalculadora(null); };
     folhaCorpo.append(b1, b0);
+    if (ehGerente()) { var bg = el("button", "btn btn--perigo", "🧹 Apagar pedidos (gerente)"); bg.type = "button"; bg.style.marginTop = "8px"; bg.onclick = apagarPedidos; folhaCorpo.appendChild(bg); }
     var g = grupo("Em falta agora"); g.style.marginTop = "14px";
     if (!faltaPlanilha.length && !Object.keys(faltaLocal).length) g.appendChild(el("p", "desc", "Nada em falta. 🎉"));
     faltaPlanilha.forEach(function (f) { var l = el("div", "linha"), t = el("div", "linha__topo"); t.append(el("span", "linha__nome", f), el("small", "desc", "planilha")); l.appendChild(t); g.appendChild(l); });
@@ -352,6 +372,31 @@ var ATD = {
     var b2 = el("button", "btn btn--claro btn--pequeno", "Trocar de atendente"); b2.type = "button";
     b2.onclick = function () { fecharFolha(); guardar("atd-ok", ""); atendente = ""; pedirEntrada(); };
     folhaRodape.appendChild(b2);
+  };
+  /* só o gerente: apaga mesas/pedidos guardados NESTE celular (não apaga mensagens do WhatsApp) */
+  var confirmar = function (titulo, texto, botao, fn) {
+    abrirFolha(titulo); folhaCorpo.appendChild(el("p", "desc", texto));
+    var s1 = el("button", "btn btn--perigo", botao); s1.type = "button"; s1.onclick = fn;
+    var n1 = el("button", "btn btn--claro btn--pequeno", "Cancelar"); n1.type = "button"; n1.onclick = apagarPedidos;
+    folhaRodape.append(s1, n1);
+  };
+  var apagarPedidos = function () {
+    if (!ehGerente()) return;
+    abrirFolha("Apagar pedidos");
+    folhaCorpo.appendChild(el("p", "desc", "Apaga o que está guardado NESTE celular. As mensagens que já foram para o WhatsApp não somem: apague no grupo, se precisar."));
+    var nomes = Object.keys(mesas).sort(function (a, b) { return a.localeCompare(b, "pt-BR", { numeric: true }); });
+    if (!nomes.length) folhaCorpo.appendChild(el("p", "vazio", "Nenhum pedido guardado neste celular."));
+    nomes.forEach(function (nm) {
+      var m = mesas[nm], l = el("div", "linha"), t = el("div", "linha__topo"), x = el("button", "x", "Apagar"); x.type = "button";
+      x.onclick = function () { confirmar("Apagar a " + nm + "?", "Some a mesa inteira (" + m.rodadas.length + " pedidos, " + reais(totalMesa(m)) + ") deste celular.", "Sim, apagar a " + nm, function () { delete mesas[nm]; salvar(); pintarTopo(); atualizarBarra(); toast("🧹 " + nm + " apagada"); apagarPedidos(); }); };
+      t.append(el("span", "linha__nome", nm + (m.cliente ? " · " + m.cliente : "")), el("span", "linha__valor", reais(totalMesa(m))), x);
+      l.appendChild(t); l.appendChild(el("div", "linha__det", m.rodadas.length + " pedidos · aberta às " + m.abertaEm)); folhaCorpo.appendChild(l);
+    });
+    if (nomes.length) {
+      var tudo = el("button", "btn btn--perigo", "Apagar TODOS os pedidos deste celular"); tudo.type = "button";
+      tudo.onclick = function () { confirmar("Apagar tudo?", "Todas as " + nomes.length + " mesas somem deste celular. Não dá para desfazer.", "Sim, apagar tudo", function () { mesas = {}; uso = {}; rasc.itens = []; salvar(); pintarTopo(); atualizarBarra(); pintarLista(); toast("🧹 Tudo apagado"); apagarPedidos(); }); };
+      folhaRodape.appendChild(tudo);
+    }
   };
   var avisarFalta = function () {
     abrirFolha("O que acabou?");
@@ -640,7 +685,15 @@ var ATD = {
     var tot = el("div", "total"); tot.append(el("span", null, "Total (neste celular)"), el("span", null, reais(totalMesa(m))));
     folhaCorpo.appendChild(tot);
     var gH = grupo("Pedidos enviados");
-    m.rodadas.forEach(function (r, i) { gH.appendChild(el("p", "desc", (i + 1) + "º às " + r.hora + " · " + reais(totalItens(r.itens)) + (r.obs ? " · " + r.obs : ""))); });
+    m.rodadas.forEach(function (r, i) {
+      var pr = el("p", "desc", (i + 1) + "º às " + r.hora + " · " + reais(totalItens(r.itens)) + (r.obs ? " · " + r.obs : ""));
+      if (ehGerente()) {
+        var xa = el("button", "x", "Apagar"); xa.type = "button";
+        xa.onclick = function () { m.rodadas.splice(i, 1); if (!m.rodadas.length) { delete mesas[nm]; salvar(); pintarTopo(); atualizarBarra(); fecharFolha(); toast("🧹 " + nm + " apagada"); return; } salvar(); pintarTopo(); atualizarBarra(); verConta(nm); toast("🧹 Pedido apagado"); };
+        pr.appendChild(xa);
+      }
+      gH.appendChild(pr);
+    });
     folhaCorpo.appendChild(gH);
     var f = el("button", "btn btn--principal", "🧾 Fechar conta"); f.type = "button"; f.onclick = function () { fecharConta(nm); };
     var v = el("button", "btn btn--claro btn--pequeno", "Voltar para as mesas"); v.type = "button"; v.onclick = abrirMesas;
@@ -665,7 +718,7 @@ var ATD = {
       L.push(sep);
       L.push("💰 Conta da mesa sem este item: " + reais(totalMesa(m) - l.unit * q));
       abrirWhats(L.join("\n"), function () {
-        m.cancelados = m.cancelados || []; m.cancelados.push({ k: l.k, qtd: q });
+        m.cancelados = m.cancelados || []; m.cancelados.push({ k: l.k, qtd: q, ms: Date.now() });
         salvar(); pintarTopo(); verConta(nm); toast("Cancelamento avisado");
       }, "✓ Enviei o cancelamento");
     };
