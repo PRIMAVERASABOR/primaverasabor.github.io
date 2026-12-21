@@ -815,7 +815,20 @@ window.CONFIG = {
      ---------------------------------------------------------- */
   avisoCardapio: "Valores sujeitos a alteração. Pergunte o cardápio do dia aos nossos atendentes.",
 
+  // "dias" (opcional): a categoria ou o item só aparece nesses dias. 0 = domingo, 1 = segunda ... 6 = sábado.
+  // Sem "dias", aparece todo dia.
   menu: [
+    {
+      categoria: "Caldo & Petisco",
+      dias: [1, 2], // só segunda e terça
+      itens: [
+        { nome: "Sopa de Legumes", descricao: "Com carne, com frango ou só legumes. Ovo opcional. Diga como quer no pedido.", preco: "", foto: "", destaque: false },
+        { nome: "Caldo de Carne", descricao: "Com macaxeira e ovos.", preco: "", foto: "", destaque: false },
+        { nome: "Carne do Sertão Trinchada", descricao: "Acompanha farofa e vinagrete.", preco: "", foto: "", destaque: false },
+        { nome: "Toscana Arretada", descricao: "Toscana com azeitona e queijo em cubos.", preco: "", foto: "", destaque: false },
+        { nome: "Torresmo", descricao: "Crocante, pra beliscar com a turma.", preco: 25, foto: "", destaque: false }
+      ]
+    },
     {
       categoria: "Entradas",
       itens: [
@@ -825,7 +838,7 @@ window.CONFIG = {
         { nome: "Queijo em cubos com azeitona", descricao: "", preco: 18, foto: "", destaque: false },
         { nome: "Queijo assado", descricao: "", preco: 25, foto: "", destaque: false },
         { nome: "Torresmo", descricao: "", preco: 25, foto: "", destaque: false },
-        { nome: "Espetinho tira-gosto", descricao: "Farofa e vinagrete.", preco: 18, foto: "", destaque: false },
+        { nome: "Espetinho tira-gosto", descricao: "Farofa e vinagrete.", preco: 18, foto: "", destaque: false, dias: [0, 3, 4, 5, 6] },
         { nome: "Creme de galinha", descricao: "", preco: 15, foto: "", destaque: false },
         { nome: "Carne de sol do sertão", descricao: "Carne de sol, macaxeira ou batata frita, farofa e vinagrete.", preco: 39, foto: "fotos/carne-de-sol-sertao.webp", destaque: false, opcoes: { titulo: "Acompanhamento", lista: ["Macaxeira", "Batata frita"] } },
         { nome: "Risoto de camarão", descricao: "", preco: "", tamanhos: [{ nome: "P", preco: 35 }, { nome: "G", preco: 45 }], foto: "", destaque: false },
@@ -854,6 +867,7 @@ window.CONFIG = {
     },
     {
       categoria: "Espetinhos",
+      dias: [0, 3, 4, 5, 6], // segunda e terça não tem espeto (dia de Caldo & Petisco)
       itens: [
         { nome: "Espetinho de boi", descricao: "Tradicional.", preco: 25, foto: "fotos/espetinho-boi-v2.webp", fotoGrande: "fotos/espetinho-boi-g.webp", destaque: false },
         { nome: "Espetinho de frango", descricao: "Tradicional.", preco: 25, foto: "", destaque: false },
@@ -1224,6 +1238,17 @@ window.CONFIG = {
   }
 
   var menu = c.menu || [];
+  /* categorias e itens com "dias" só aparecem nesses dias (hora de Codó) */
+  (function () {
+    var hoje = agoraCodo().dia;
+    var vale = function (x) { return !x.dias || x.dias.indexOf(hoje) > -1; };
+    menu = menu.filter(vale).map(function (ct) {
+      if (!ct.itens) return ct;
+      var copia = {}; for (var k in ct) copia[k] = ct[k];
+      copia.itens = ct.itens.filter(vale);
+      return copia;
+    });
+  })();
   /* ---------- Carrinho de pedidos ---------- */
   var reais = function (v) {
     return Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -1991,6 +2016,8 @@ window.CONFIG = {
       return /espetinho/i.test((s.querySelector("h3") || {}).textContent || "");
     })[0];
     if (!(dd && alvo)) $("btn-hoje").href = alvo ? "#" + alvo.id : "#cardapio";
+    /* dia sem espetinho (segunda e terça): "Cardápio de hoje" leva à categoria do dia */
+    if (!alvo) menu.some(function (cat, i) { if (cat.dias) { $("btn-hoje").href = "#cat-" + (i + 1); return true; } });
     menu.forEach(function (cat) {
       if (!/espetinho/i.test(cat.categoria || "")) return;
       (cat.itens || []).forEach(function (x) { if (!/especial/i.test(x.nome)) x.pratoDoDia = true; });
