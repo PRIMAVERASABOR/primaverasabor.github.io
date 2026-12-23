@@ -751,6 +751,11 @@ window.CONFIG = {
     planilha: "https://docs.google.com/spreadsheets/d/1hI7qkLOykJHzjBG6UeU47jQ-9PSJE16Z3R0yqFX7BIk/gviz/tq?tqx=out:csv&gid=0&headers=1",
     // Aba "Semana (fixo)" da mesma planilha: o cardápio fixo de cada dia. Se ela não abrir, vale o "semana" abaixo.
     planilhaSemana: "https://docs.google.com/spreadsheets/d/1hI7qkLOykJHzjBG6UeU47jQ-9PSJE16Z3R0yqFX7BIk/gviz/tq?tqx=out:csv&gid=38650212&headers=1",
+    // Troca só para UMA data (AAAA-MM-DD): vale naquele dia e depois o site volta sozinho ao fixo.
+    // Escreva a parte que mudou completa. Se a aba "Exceção do dia" da planilha tiver a data de hoje, ela vale mais.
+    trocas: {
+      "2026-12-23": { arroz: ["Arroz Branco", "Arroz de Cuxá", "Arroz Baião de 2"] }
+    },
     semana: {
       1: { // segunda
         arroz: ["Arroz Branco", "Arroz de Cuxá", "Arroz Baião"],
@@ -2150,6 +2155,8 @@ window.CONFIG = {
       var reserva = function (exc) {
         var f = (dd.semana || {})[agoraCodo().dia] || {};
         var d = { data: "", arroz: (f.arroz || []).slice(), acompanhamentos: (f.acompanhamentos || []).slice(), especiais: (f.especiais || []).slice(), promo: [] };
+        var troca = (dd.trocas || {})[agoraCodo().data];
+        if (troca) ["arroz", "acompanhamentos", "especiais", "promo"].forEach(function (k) { if ((troca[k] || []).length) d[k] = troca[k].slice(); });
         if (exc) ["arroz", "acompanhamentos", "especiais", "promo"].forEach(function (k) { if ((exc[k] || []).length) d[k] = exc[k]; });
         d.arroz = d.arroz.map(function (a) { return /^(arroz|bai[aã]o)/i.test(a) ? a : "Arroz " + a; });
         if (exc) motivo = "exceção da planilha aplicada hoje";

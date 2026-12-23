@@ -115,6 +115,10 @@
       acompanhamentos: ["Purê", "Feijão", "Macarrão", "Macaxeira", "Farofa", "Vinagrete"]
     }
   };
+  /* Troca só para UMA data (AAAA-MM-DD), igual ao "trocas" do index.html. Depois do dia, volta sozinho ao fixo. */
+  var TROCAS = {
+    "2026-12-23": { arroz: ["Arroz Branco", "Arroz de Cuxá", "Arroz Baião de 2"] }
+  };
   /* Seu Primo de cada dia (arquivos na raiz do site). Falta algum? usa o RESERVA. */
   var PRIMO_DIA = ["primo-domingo.jpg", "primo-segunda.jpg", "primo-terca.jpg", "primo-quarta.jpg", "primo-quinta.jpg", "primo-sexta.jpg", "primo-sabado.jpg"];
   var PRIMO_RESERVA = "primo-terca.jpg";
@@ -224,6 +228,8 @@
   var juntar = function (r, semana) {
     var f = SEMANA[semana] || {};
     var d = { data: "", arroz: (f.arroz || []).slice(), acomp: (f.acompanhamentos || []).slice(), espec: (f.especiais || []).slice(), promo: [] };
+    var troca = TROCAS[new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10)];
+    if (troca) ["arroz", "acomp", "espec", "promo"].forEach(function (k) { if ((troca[k] || []).length) d[k] = troca[k].slice(); });
     if (r) ["arroz", "acomp", "espec", "promo"].forEach(function (k) { if (r[k].length) d[k] = r[k]; });
     return d;
   };

@@ -1050,6 +1050,8 @@ var ATD = {
     Promise.all([pS, pE]).then(function (r) {
       var exc = r[1], f = dd.semana[agoraCodo().dia] || {};
       var d = { arroz: (f.arroz || []).slice(), acompanhamentos: (f.acompanhamentos || []).slice(), especiais: (f.especiais || []).slice(), promo: [] };
+      var troca = (dd.trocas || {})[agoraCodo().data]; /* troca de um dia só, definida no index.html */
+      if (troca) ["arroz", "acompanhamentos", "especiais", "promo"].forEach(function (k) { if ((troca[k] || []).length) d[k] = troca[k].slice(); });
       if (exc) ["arroz", "acompanhamentos", "especiais", "promo"].forEach(function (k) { if ((exc[k] || []).length) d[k] = exc[k]; });
       d.arroz = d.arroz.map(function (a) { return /^(arroz|bai[aã]o)/i.test(a) ? a : "Arroz " + a; });
       doDia = (d.arroz.length || d.acompanhamentos.length) ? d : null;
